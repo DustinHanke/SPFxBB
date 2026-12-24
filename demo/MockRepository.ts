@@ -1,3 +1,13 @@
+import {
+  Cursor,
+  SearchPage,
+  chunk,
+  Hit,
+  Signal,
+  SignalPage,
+  validSignal,
+  Forum,
+} from "../src/webparts/board/model";
 import { Snapshot } from "../src/webparts/board/activity";
 import {
   BoardData,
@@ -32,7 +42,11 @@ const forums = [
   description,
   id: i + 1,
 }));
-type Database = Record<Kind, Entry[]>;
+type Database = Record<Kind, Entry[]> & {
+  extra?: Forum[];
+  reactions?: Signal[];
+  controls?: Signal[];
+};
 const key = "spfxbb.demo.v1";
 function seed(): Database {
   const topics: Entry[] = [];
@@ -123,7 +137,10 @@ export class MockRepository implements Repository {
   public async snapshot(): Promise<Snapshot> {
     return { ...this.read(), partial: false };
   }
-  public constructor(private reader = false) {}
+  public constructor(
+    private reader = false,
+    private admin = false,
+  ) {}
   private read(): Database {
     const saved = localStorage.getItem(key);
     if (saved) return JSON.parse(saved);
@@ -133,7 +150,8 @@ export class MockRepository implements Repository {
   }
   public async open(): Promise<BoardData> {
     return {
-      forums,
+      forums: forums.concat(this.read().extra || []),
+      admin: this.admin && !this.reader,
       user: 1,
       name: "Jamie Morgan",
       write: !this.reader,
@@ -161,7 +179,11 @@ export class MockRepository implements Repository {
   ): Promise<number> {
     if (this.reader) throw new Error("403");
     const db = this.read();
-    if (!(kind === "topics" ? forums : db.topics).some((x) => x.id === parent))
+    if (
+      !(kind === "topics" ? forums.concat(db.extra || []) : db.topics).some(
+        (x) => x.id === parent,
+      )
+    )
       throw new Error("404");
     const id = db[kind].length + 1;
     const now = new Date().toISOString();
@@ -187,6 +209,87 @@ export class MockRepository implements Repository {
     row.body = clean(body);
     row.modified = new Date().toISOString();
     row.version = String(Number(row.version) + 1);
+    localStorage.setItem(key, JSON.stringify(db));
+  }
+  public async topics(ids: number[]): Promise<Entry[]> {
+    return this.read().topics.filter((x) => ids.indexOf(x.id) >= 0);
+  }
+  public async scan(cursor?: Cursor): Promise<SearchPage> {
+    const db = this.read();
+    const read = (kind: Kind): Entry[] =>
+      db[kind]
+        .filter((x) => !cursor || x.id < cursor[kind])
+        .reverse()
+        .slice(0, chunk + 1);
+    const topics = read("topics"),
+      posts = read("posts");
+    const hits: Hit[] = topics.slice(0, chunk).map((topic) => ({ topic }));
+    posts.slice(0, chunk).forEach((reply) => {
+      const topic = db.topics.find((x) => x.id === reply.parent);
+      if (topic) hits.push({ topic, reply });
+    });
+    const next = {
+      topics: topics.length > chunk ? topics[chunk - 1].id : 0,
+      posts: posts.length > chunk ? posts[chunk - 1].id : 0,
+    };
+    return { hits, next: next.topics || next.posts ? next : undefined };
+  }
+  public async signals(topic: number, control: boolean): Promise<SignalPage> {
+    const rows = (this.read()[control ? "controls" : "reactions"] || [])
+      .filter((r) => !topic || r.topic === topic)
+      .reverse();
+    return { rows: rows.slice(0, 500), partial: rows.length > 500 };
+  }
+  public async signal(
+    topic: number,
+    target: string,
+    value: string,
+    previous?: Signal,
+  ): Promise<void> {
+    const control = target === "pin" || target === "answer";
+    if (this.reader || (control && !this.admin)) throw new Error("403");
+    validSignal(control, target, value);
+    const db = this.read(),
+      field = control ? "controls" : "reactions",
+      rows = db[field] || [];
+    if (previous) {
+      const row = rows.find((x) => x.id === previous.id);
+      if (
+        !row ||
+        row.user !== 1 ||
+        row.topic !== topic ||
+        row.target !== target
+      )
+        throw new Error("403");
+      if (row.version !== previous.version) throw new Error("412");
+      row.version = String(Number(row.version) + 1);
+      row.value = value;
+    } else
+      rows.push({
+        topic,
+        id: rows.length + 1,
+        user: 1,
+        target,
+        value,
+        version: "1",
+      });
+    db[field] = rows;
+    localStorage.setItem(key, JSON.stringify(db));
+  }
+  public async addForum(
+    category: string,
+    title: string,
+    description: string,
+  ): Promise<void> {
+    if (this.reader || !this.admin) throw new Error("403");
+    const db = this.read();
+    db.extra = db.extra || [];
+    db.extra.push({
+      id: forums.length + db.extra.length + 1,
+      category: clean(category, 80),
+      title: clean(title, 120),
+      description: clean(description, 500),
+    });
     localStorage.setItem(key, JSON.stringify(db));
   }
 }

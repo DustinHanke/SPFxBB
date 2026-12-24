@@ -1,3 +1,12 @@
+import {
+  Cursor,
+  SearchPage,
+  chunk,
+  Hit,
+  Signal,
+  SignalPage,
+  validSignal,
+} from "./model";
 import { Snapshot, limit, Summary } from "./activity";
 import type { SPHttpClient } from "@microsoft/sp-http";
 import {
@@ -105,24 +114,37 @@ export class SharePointRepository implements Repository {
       headers["IF-MATCH"] = version;
       headers["X-HTTP-Method"] = "MERGE";
     }
-    const result = await this.client.fetch(
-      this.url + "/_api/web/" + path,
-      this.config,
-      {
-        method: data ? "POST" : "GET",
-        headers,
-        body: data ? JSON.stringify(data) : undefined,
-      },
-    );
-    if (!result.ok) throw new Error(String(result.status));
-    return result.status === 204 ? (undefined as T) : await result.json();
+    for (let attempt = 0; ; attempt++) {
+      const result = await this.client.fetch(
+        this.url + "/_api/web/" + path,
+        this.config,
+        {
+          method: data ? "POST" : "GET",
+          headers,
+          body: data ? JSON.stringify(data) : undefined,
+        },
+      );
+      if (
+        !data &&
+        attempt < 2 &&
+        (result.status === 429 || result.status === 503)
+      ) {
+        const delay = Number(result.headers.get("Retry-After") || 2 ** attempt);
+        if (Number.isFinite(delay) && delay >= 0 && delay <= 10) {
+          await new Promise((resolve) => setTimeout(resolve, delay * 1000));
+          continue;
+        }
+      }
+      if (!result.ok) throw new Error(String(result.status));
+      return result.status === 204 ? (undefined as T) : await result.json();
+    }
   }
   public async open(): Promise<BoardData> {
     const rights = (name: string): Promise<number> =>
       this.request<{ EffectiveBasePermissions: { Low: string } }>(
         list(name) + "?$select=EffectiveBasePermissions",
       ).then((x) => Number(x.EffectiveBasePermissions.Low));
-    const [me, forums, t, p] = await Promise.all([
+    const [me, forums, t, p, a] = await Promise.all([
       this.request<{ Id: number; Title: string }>(
         "currentuser?$select=Id,Title",
       ),
@@ -139,10 +161,12 @@ export class SharePointRepository implements Repository {
       ),
       rights(lists.topics),
       rights(lists.posts),
+      rights("BBForums"),
     ]);
     if (forums.value.length > 100) throw new Error("Catalog limit");
     return {
       user: me.Id,
+      admin: !!(a & 2),
       name: me.Title,
       write: !!(t & p & 2),
       edit: !!(t & p & 4),
@@ -203,5 +227,118 @@ export class SharePointRepository implements Repository {
       { BBText: clean(body) },
       item.version,
     );
+  }
+  public async topics(ids: number[]): Promise<Entry[]> {
+    if (!ids.length) return [];
+    if (ids.length > chunk) throw new Error("Batch too large");
+    const filter = ids.map((id) => "Id eq " + key(id)).join(" or ");
+    const result = await this.request<{ value: Row[] }>(
+      list(lists.topics) +
+        "/items?" +
+        fields +
+        "&$filter=(" +
+        filter +
+        ")&$top=" +
+        chunk,
+    );
+    return result.value.map(entry);
+  }
+  public async scan(cursor?: Cursor): Promise<SearchPage> {
+    const read = async (kind: Kind): Promise<Entry[]> => {
+      const before = cursor?.[kind];
+      if (before === 0) return [];
+      const result = await this.request<{ value: Row[] }>(
+        list(lists[kind]) +
+          "/items?" +
+          fields +
+          (before ? "&$filter=Id lt " + key(before) : "") +
+          "&$orderby=Id desc&$top=" +
+          (chunk + 1),
+      );
+      return result.value.map(entry);
+    };
+    const [topics, posts] = await Promise.all([read("topics"), read("posts")]);
+    const index = new Map<number, Entry>();
+    topics.forEach((row) => index.set(row.id, row));
+    const missing = Array.from(
+      new Set(
+        posts
+          .slice(0, chunk)
+          .map((row) => row.parent)
+          .filter((id) => Number.isSafeInteger(id) && id > 0 && !index.has(id)),
+      ),
+    );
+    (await this.topics(missing)).forEach((row) => index.set(row.id, row));
+    const hits: Hit[] = topics.slice(0, chunk).map((topic) => ({ topic }));
+    posts.slice(0, chunk).forEach((reply) => {
+      const topic = index.get(reply.parent);
+      if (topic) hits.push({ topic, reply });
+    });
+    const next = {
+      topics: topics.length > chunk ? topics[chunk - 1].id : 0,
+      posts: posts.length > chunk ? posts[chunk - 1].id : 0,
+    };
+    return { hits, next: next.topics || next.posts ? next : undefined };
+  }
+  public async signals(topic: number, control: boolean): Promise<SignalPage> {
+    const rows = await this.request<{ value: Row[] }>(
+      list(control ? "BBControls" : "BBReactions") +
+        "/items?$select=Id,Title,BBParentId,BBText,Author/Id&$expand=Author" +
+        (topic ? "&$filter=BBParentId eq " + key(topic) : "") +
+        "&$orderby=Id desc&$top=501",
+    );
+    return {
+      partial: rows.value.length > 500,
+      rows: rows.value
+        .slice(0, 500)
+        .map((row) => ({
+          topic: row.BBParentId,
+          id: row.Id,
+          user: row.Author.Id,
+          target: row.Title,
+          value: row.BBText === "-" ? "" : row.BBText || "",
+          version: row["@odata.etag"] || row["odata.etag"] || "",
+        })),
+    };
+  }
+  public async signal(
+    topic: number,
+    target: string,
+    value: string,
+    previous?: Signal,
+  ): Promise<void> {
+    const control = target === "pin" || target === "answer";
+    validSignal(control, target, value);
+    const path = list(control ? "BBControls" : "BBReactions") + "/items";
+    if (previous) {
+      if (
+        !previous.version ||
+        previous.version === "*" ||
+        previous.target !== target
+      )
+        throw new Error("412");
+      await this.request(
+        path + "(" + key(previous.id) + ")",
+        { BBText: value || "-" },
+        previous.version,
+      );
+    } else if (value) {
+      await this.request(path, {
+        Title: target,
+        BBParentId: key(topic),
+        BBText: value,
+      });
+    }
+  }
+  public async addForum(
+    category: string,
+    title: string,
+    description: string,
+  ): Promise<void> {
+    await this.request(list("BBForums") + "/items", {
+      Title: clean(title, 120),
+      BBCategory: clean(category, 80),
+      BBText: clean(description, 500),
+    });
   }
 }

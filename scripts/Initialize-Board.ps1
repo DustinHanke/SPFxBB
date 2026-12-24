@@ -4,7 +4,7 @@
 param([Parameter(Mandatory)][uri]$SiteUrl,[Parameter(Mandatory)][guid]$ClientId)
 $ErrorActionPreference = 'Stop'
 Connect-PnPOnline -Url $SiteUrl.AbsoluteUri -ClientId $ClientId -Interactive
-foreach ($name in 'BBForums','BBTopics','BBPosts') {
+foreach ($name in 'BBForums','BBTopics','BBPosts','BBReactions','BBControls') {
     $list = Get-PnPList | Where-Object Title -eq $name
     if (!$list) {
         New-PnPList -Title $name -Template GenericList -Url "Lists/$name" | Out-Null
@@ -26,7 +26,7 @@ foreach ($name in 'BBForums','BBTopics','BBPosts') {
         Set-PnPField -List $name -Identity $column -Values $settings | Out-Null
     }
     Set-PnPList -Identity $name -EnableVersioning $true -EnableAttachments $false | Out-Null
-    if ($name -ne 'BBForums') {
+    if ($name -in 'BBTopics','BBPosts','BBReactions') {
         $list = Get-PnPList -Identity $name
         $list.WriteSecurity = 2
         $list.ReadSecurity = 1

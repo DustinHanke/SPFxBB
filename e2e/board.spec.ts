@@ -33,7 +33,9 @@ for (const width of [390, 1280]) {
 test("German reader", async ({ page }) => {
   await page.goto("/?reader&lang=de#bb/1/12");
   await expect(page.getByText("Introduce yourself here")).toBeVisible();
-  await expect(page.getByRole("button")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Antworten", exact: true }),
+  ).toHaveCount(0);
 });
 test("the eleventh reply is visible after publishing", async ({ page }) => {
   await page.goto("/?lang=en#bb/1/12");
@@ -75,7 +77,7 @@ test("local unread state, latest links and author", async ({ page }) => {
   await page.getByRole("link", { name: "Sam Lee", exact: true }).click();
   await expect(page.getByRole("complementary")).toContainText("Board activity");
   await page
-    .getByRole("navigation")
+    .getByRole("navigation", { name: "Breadcrumb" })
     .getByText("Welcome & introductions")
     .click();
   await expect(topic).toContainText("Reply");

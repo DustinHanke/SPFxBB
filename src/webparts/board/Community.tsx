@@ -1,0 +1,150 @@
+import * as React from "react";
+import { SignalPage, latest, reactions, Signal } from "./model";
+import { Context, controls } from "./Discover";
+import css from "./Board.module.scss";
+export function useCommunity(
+  ctx: Context | undefined,
+  id: number,
+  revision: number,
+) {
+  const [controlsPage, admin] = React.useState<SignalPage>();
+  const [feedback, react] = React.useState<SignalPage>();
+  const [error, fail] = React.useState(false),
+    [busy, wait] = React.useState(false),
+    [reload, retry] = React.useState(0);
+  const repo = ctx?.repo;
+  React.useEffect(() => {
+    let active = true;
+    if (!id || !repo) return;
+    fail(false);
+    repo
+      .signals(id, true)
+      .then((x) => {
+        if (active) admin(x);
+      })
+      .catch(() => {
+        if (active) fail(true);
+      });
+    repo
+      .signals(id, false)
+      .then((x) => {
+        if (active) react(x);
+      })
+      .catch(() => {
+        if (active) fail(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, repo, revision, reload]);
+  async function send(
+    target: string,
+    value: string,
+    previous?: Signal,
+  ): Promise<void> {
+    if (!repo || busy) return;
+    wait(true);
+    fail(false);
+    try {
+      const control = target === "pin" || target === "answer";
+      await repo.signal(id, target, value, previous);
+      const result = await repo.signals(id, control);
+      if (control) admin(result);
+      else react(result);
+    } catch {
+      fail(true);
+    } finally {
+      wait(false);
+    }
+  }
+  function command(
+    name: string,
+    value: string,
+    on: string,
+    off: string,
+  ): React.ReactNode {
+    if (!ctx?.data.admin || !controlsPage || controlsPage.partial) return null;
+    const prev = controls(controlsPage.rows, name);
+    const selected = prev?.value === value;
+    return (
+      <button
+        type="button"
+        disabled={busy}
+        aria-pressed={selected}
+        onClick={() => send(name, selected ? "0" : value, prev)}
+      >
+        {selected ? off : on}
+      </button>
+    );
+  }
+  function panel(target: string): React.ReactNode {
+    if (!ctx || !feedback) return null;
+    const { t, data } = ctx;
+    const rows = feedback.rows.filter((x) => x.target === target);
+    const mine = rows.find((x) => x.user === data.user);
+    const active = latest(rows);
+    const labels = [
+      t("Like", "Gefällt mir"),
+      t("Thanks", "Danke"),
+      t("Insightful", "Hilfreich"),
+    ];
+    return (
+      <div className={css.actions}>
+        {reactions.map((v, i) => {
+          const count = active.filter((x) => x.value === v).length;
+          return data.write && !feedback.partial ? (
+            <button
+              key={v}
+              disabled={busy}
+              aria-pressed={mine?.value === v}
+              onClick={() => send(target, mine?.value === v ? "" : v, mine)}
+            >
+              {labels[i]} · {count}
+            </button>
+          ) : count ? (
+            <small key={v}>
+              {labels[i]} · {count}
+            </small>
+          ) : null;
+        })}
+        {target.indexOf("posts:") === 0 &&
+          command(
+            "answer",
+            target.slice(6),
+            t("Accept answer", "Als Lösung markieren"),
+            t("Remove solution", "Lösung entfernen"),
+          )}
+      </div>
+    );
+  }
+  const answer =
+    Number(controls(controlsPage?.rows || [], "answer")?.value) || 0;
+  const t = ctx?.t;
+  return {
+    answer,
+    panel,
+    pin:
+      t &&
+      command("pin", "1", t("Pin topic", "Anheften"), t("Unpin", "Loslösen")),
+    notice:
+      t &&
+      (error ? (
+        <p role="alert">
+          {t(
+            "Community tools unavailable. Check list setup or permissions.",
+            "Community-Funktionen nicht verfügbar. Listen und Rechte prüfen.",
+          )}{" "}
+          <button onClick={() => retry((x) => x + 1)}>
+            {t("Reload", "Neu laden")}
+          </button>
+        </p>
+      ) : feedback?.partial || controlsPage?.partial ? (
+        <p>
+          {t(
+            "Only the latest 500 entries are shown.",
+            "Nur die letzten 500 Einträge werden angezeigt.",
+          )}
+        </p>
+      ) : null),
+  };
+}

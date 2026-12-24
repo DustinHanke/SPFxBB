@@ -105,13 +105,11 @@ it("counts opening posts exactly once and isolates read markers", async () => {
   expect(unread(marker("web", 2, 12), thread)).toBe(true);
 });
 it("bounds SharePoint summaries without downloading post bodies", async () => {
-  const fetch = vi
-    .fn()
-    .mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ value: [], "@odata.nextLink": "more" }),
-    });
+  const fetch = vi.fn().mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: async () => ({ value: [], "@odata.nextLink": "more" }),
+  });
   const api = new SharePointRepository(
     { fetch } as unknown as SPHttpClient,
     "https://example.test",
@@ -123,4 +121,74 @@ it("bounds SharePoint summaries without downloading post bodies", async () => {
     expect(url).toContain("$top=201");
     expect(url).not.toContain("BBText");
   }
+});
+import { match } from "../src/webparts/board/model";
+it("iterates older search windows without losing or duplicating posts", async () => {
+  for (let x = 0; x < 82; x++) await member.create("posts", 1, "reply " + x);
+  const a = await member.scan(),
+    b = await member.scan(a.next),
+    c = await member.scan(b.next);
+  const hits = [...a.hits, ...b.hits, ...c.hits];
+  expect(
+    new Set(hits.filter((x) => x.reply).map((x) => x.reply!.id)).size,
+  ).toBe(84);
+  expect(hits.length).toBe(99);
+  expect(c.next).toBeUndefined();
+  expect(hits.filter((x) => match(x, "Copenhagen", 1, "mia", "")).length).toBe(
+    1,
+  );
+  expect(hits.filter((x) => match(x, "Copenhagen", 3, "", "")).length).toBe(0);
+});
+it("denies administrative and reader actions in the demo repository", async () => {
+  await expect(member.signal(12, "pin", "1")).rejects.toThrow("403");
+  await expect(member.addForum("x", "x", "x")).rejects.toThrow("403");
+  await expect(
+    new MockRepository(true).signal(12, "topics:12", "thanks"),
+  ).rejects.toThrow("403");
+  await expect(member.signal(12, "posts:1", "invalid")).rejects.toThrow();
+});
+it("rejects stale community updates", async () => {
+  await member.signal(12, "posts:1", "thanks");
+  const row = (await member.signals(12, false)).rows[0];
+  await member.signal(12, "posts:1", "idea", row);
+  await expect(member.signal(12, "posts:1", "like", row)).rejects.toThrow(
+    "412",
+  );
+});
+it("sends pins only to the protected control list and never retries a write", async () => {
+  const fetch = vi.fn().mockResolvedValue({ ok: false, status: 503 });
+  const repo = new SharePointRepository(
+    { fetch } as unknown as SPHttpClient,
+    "https://example.test",
+    {} as Parameters<SPHttpClient["fetch"]>[1],
+  );
+  await expect(repo.signal(12, "pin", "1")).rejects.toThrow("503");
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(fetch.mock.calls[0][0]).toContain("getbytitle('BBControls')");
+  expect(JSON.parse(fetch.mock.calls[0][2].body)).toEqual({
+    Title: "pin",
+    BBParentId: 12,
+    BBText: "1",
+  });
+});
+it("retries throttled reads only within the wait budget", async () => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce({
+      ok: false,
+      status: 429,
+      headers: new Headers({ "Retry-After": "0" }),
+    })
+    .mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ value: [] }),
+    });
+  const repo = new SharePointRepository(
+    { fetch } as unknown as SPHttpClient,
+    "https://example.test",
+    {} as Parameters<SPHttpClient["fetch"]>[1],
+  );
+  expect((await repo.page("topics", 1)).entries).toEqual([]);
+  expect(fetch).toHaveBeenCalledTimes(2);
 });

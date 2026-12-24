@@ -6,7 +6,7 @@ const params = new URLSearchParams(location.search);
 createRoot(document.getElementById("root")!).render(
   <Board
     demo
-    repo={new MockRepository(params.has("reader"))}
+    repo={new MockRepository(params.has("reader"), params.has("admin"))}
     german={(params.get("lang") || navigator.language).startsWith("de")}
   />,
 );
