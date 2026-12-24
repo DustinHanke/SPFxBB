@@ -1,3 +1,4 @@
+import { PublicationPanel } from "./Publication";
 import { RelatedArticles } from "./RelatedArticles";
 import { KnowledgeFeedback } from "./KnowledgeFeedback";
 import { ReviewPanel } from "./KnowledgeReview";
@@ -213,6 +214,7 @@ function Reader({
         </>
       )}
       <ReviewPanel ctx={ctx} source={a} reload={()=>refresh(n=>n+1)} fresh={()=>article(repo,summary)} />
+      <PublicationPanel ctx={ctx} source={a} reload={()=>refresh(n=>n+1)} fresh={()=>article(repo,summary)}/>
       <KnowledgeFeedback ctx={ctx} source={a} fresh={()=>article(repo,summary)} />
       <RelatedArticles ctx={ctx} topic={a.topic} controls={a.controls} candidates={candidates} reload={()=>refresh(n=>n+1)}/>
       <div className={css.actions}>
@@ -309,6 +311,7 @@ export function Knowledge({
       <Title2 as="h2" block>
         {t("Knowledge library", "Wissensbibliothek")}
       </Title2>
+      <Link href="#bb/published">{t("Publication collection","Publikationssammlung")}</Link>
       <p>
         {t(
           "Browse guides and discussions with an accepted answer.",

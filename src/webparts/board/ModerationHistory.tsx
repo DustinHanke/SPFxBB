@@ -7,7 +7,7 @@ import { topicName } from "./CommunityHub";
 import { explain } from "./errors";
 import { download } from "./Digest";
 import css from "./Board.module.scss";
-const auditTargets=["pin","answer","announce","archive","review","related","discussion"];
+const auditTargets=["pin","answer","announce","archive","review","related","discussion","publication"];
 export function actionLabel(row:Signal,t:Context["t"]):string{
  const off=row.value==="0"||row.value==="";
  switch(row.target){
@@ -16,6 +16,7 @@ export function actionLabel(row:Signal,t:Context["t"]):string{
  case "announce":return off?t("Removed announcement","Ankündigung entfernt"):t("Announced topic","Thema angekündigt");
  case "archive":return off?t("Restored topic","Thema wiederhergestellt"):t("Archived topic","Thema archiviert");
  case "review":return off?t("Cleared knowledge review","Wissensprüfung entfernt"):t("Recorded knowledge review","Wissensprüfung erfasst");
+ case "publication":return t("Updated publication lifecycle","Publikationslebenszyklus aktualisiert");
  case "discussion":return off?t("Reopened discussion status","Diskussionsstatus geöffnet"):row.value==="resolved"?t("Marked discussion resolved","Diskussion als erledigt markiert"):t("Marked duplicate","Duplikat markiert");
  case "related":return off?t("Cleared related links","Verknüpfungen entfernt"):t("Updated related links","Verknüpfungen aktualisiert");
  default:return t("Unknown control","Unbekannte Steuerung");
@@ -66,7 +67,7 @@ export function ModerationHistory({ctx}:{ctx:Context}):React.ReactElement|null{
    <Subtitle2 as="h3" block>{t("Recent moderation activity","Letzte Moderationsaktivitäten")}</Subtitle2>
    <Field label={t("Control action","Steuerungsaktion")}>
     <Select value={kind} onChange={(_,d)=>{choose(d.value);more(20);}}><option value="all">{t("All actions","Alle Aktionen")}</option>
-     {auditTargets.map(action=><option key={action} value={action}>{({pin:t("Pins","Anheftungen"),answer:t("Solutions","Lösungen"),announce:t("Announcements","Ankündigungen"),archive:t("Archive","Archiv"),review:t("Knowledge review","Wissensprüfung"),related:t("Related links","Verknüpfungen"),discussion:t("Discussion status","Diskussionsstatus")})[action]}</option>)}
+     {auditTargets.map(action=><option key={action} value={action}>{({pin:t("Pins","Anheftungen"),answer:t("Solutions","Lösungen"),announce:t("Announcements","Ankündigungen"),archive:t("Archive","Archiv"),review:t("Knowledge review","Wissensprüfung"),related:t("Related links","Verknüpfungen"),discussion:t("Discussion status","Diskussionsstatus"),publication:t("Knowledge publication","Wissenspublikation")})[action]}</option>)}
     </Select>
    </Field>
    <Button disabled={!events.length} onClick={()=>download(eventCsv(events,topics,t),"SPFxBB-moderation.csv")}>{t("Export observed activity (CSV)","Erfasste Aktivitäten exportieren (CSV)")}</Button>

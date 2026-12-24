@@ -1,3 +1,4 @@
+import { parsePublication } from "./PublicationModel";
 import type { HistoryWindow } from "./HistoryWindow";
 import type { PublicProfileData, PublicProfileRecord } from "./PublicProfile";
 import type { DirectoryProfileData } from "./DirectoryProfile";
@@ -153,7 +154,7 @@ export interface SignalPage {
 }
 export const reactions = ["like", "thanks", "idea"];
 export function controlTarget(target: string): boolean {
-  return target === "pin" || target === "answer" || target === "review" || target === "announce" || target === "related" || target === "archive" || target === "discussion";
+  return target === "pin" || target === "answer" || target === "review" || target === "announce" || target === "related" || target === "archive" || target === "discussion" || target === "publication";
 }
 export function validSignal(control: boolean, target: string, value: string): void {
   if (
@@ -161,7 +162,7 @@ export function validSignal(control: boolean, target: string, value: string): vo
     (control
       ? target === "review"
         ? !/^(?:0|v1:\d{4}-\d{2}-\d{2}:[a-f0-9]{64})$/.test(value)
-        : target === "discussion" ? !(value==="0"||value==="resolved"||/^duplicate:[1-9]\d*$/.test(value)&&Number.isSafeInteger(Number(value.slice(10)))) : (target === "announce" || target === "archive") ? !/^[01]$/.test(value) : target === "related" ? !(value==="0"||/^[1-9]\d*(?:,[1-9]\d*){0,4}$/.test(value)&&new Set(value.split(",")).size===value.split(",").length&&value.split(",").every(x=>Number.isSafeInteger(Number(x)))) : !/^\d+$/.test(value)
+        : target === "publication" ? !parsePublication(value) : target === "discussion" ? !(value==="0"||value==="resolved"||/^duplicate:[1-9]\d*$/.test(value)&&Number.isSafeInteger(Number(value.slice(10)))) : (target === "announce" || target === "archive") ? !/^[01]$/.test(value) : target === "related" ? !(value==="0"||/^[1-9]\d*(?:,[1-9]\d*){0,4}$/.test(value)&&new Set(value.split(",")).size===value.split(",").length&&value.split(",").every(x=>Number.isSafeInteger(Number(x)))) : !/^\d+$/.test(value)
       : /^helpful:[1-9]\d*:[a-f0-9]{64}$/.test(target)
         ? !["yes","no",""].some(x=>x===value)
         : /^choice:[1-9]\d*:[a-f0-9]{64}$/.test(target)

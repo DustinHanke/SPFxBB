@@ -1,3 +1,4 @@
+import { PublicationDirectory } from "./Publication";
 import { DiscussionStatus } from "./DiscussionStatus";
 import { Explore } from "./Explore";
 import { Inbox } from "./Inbox";
@@ -15,7 +16,7 @@ import { MyActivity } from "./MyActivity";
 import { ThreadBrief } from "./ThreadBrief";
 import { AdminDashboard } from "./AdminDashboard";
 import { categoryTree, CategoryNode } from "./CategoryTree";
-import { Knowledge, Similar } from "./Knowledge";
+import { Knowledge, Similar, article } from "./Knowledge";
 import { BookOpenRegular } from "@fluentui/react-icons";
 import { Digest, Share } from "./Digest";
 import { CalendarRegular } from "@fluentui/react-icons";
@@ -266,7 +267,7 @@ function View({
             if (active) {
               setSnapshot(undefined);
               if (
-                hash === "#bb/explore" || hash === "#bb/inbox" || hash === "#bb/people" ||
+                hash === "#bb/published" || hash === "#bb/explore" || hash === "#bb/inbox" || hash === "#bb/people" ||
                 hash === "#bb/digest" ||
                 hash === "#bb/knowledge" || hash === "#bb/mine" || hash === "#bb/reputation" || hash === "#bb/profile" || !!profileUser
               )
@@ -529,7 +530,7 @@ function View({
   return (
     <FileSource.Provider value={repo}>
       <div
-        data-spfxbb="3.7"
+        data-spfxbb="3.8"
         data-theme={dark === undefined ? undefined : dark ? "dark" : "light"}
         className={css.board}
         lang={german ? "de" : "en"}
@@ -660,6 +661,8 @@ function View({
           snapshot ? <ReputationToplist ctx={ctx} s={snapshot}/> : !failure && <p role="status">{t("Loading…", "Laden…")}</p>
         ) : ctx && hash === "#bb/mine" ? (
           snapshot ? <MyActivity ctx={ctx} s={snapshot} /> : !failure && <p role="status">{t("Loading…", "Laden…")}</p>
+        ) : ctx && hash === "#bb/published" ? (
+          snapshot ? <PublicationDirectory ctx={ctx} s={snapshot} read={summary=>article(repo,summary)}/> : !failure && <p role="status">{t("Loading…","Laden…")}</p>
         ) : ctx && hash === "#bb/knowledge" ? (
           snapshot ? (
             <Knowledge ctx={ctx} s={snapshot} />
