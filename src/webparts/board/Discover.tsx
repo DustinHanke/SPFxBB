@@ -551,7 +551,7 @@ export function Setup({ ctx }: { ctx: Context }): React.ReactElement {
       <Subtitle2 as="h3" block>
         {t("Add forum", "Forum hinzufügen")}
       </Subtitle2>
-      <Field label={t("Category", "Kategorie")}>
+      <Field label={t("Category", "Kategorie")} hint={t("Use a spaced slash (e.g. IT / Microsoft 365 / Teams) for nested category folders.", "Mit Leerzeichen und Schrägstrich (z. B. IT / Microsoft 365 / Teams) Unterkategorien anlegen.")}>
         <Combobox freeform name="category" required maxLength={80}>
           {Array.from(new Set(ctx.data.forums.map((f) => f.category))).map(
             (c) => (

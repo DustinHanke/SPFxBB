@@ -3,7 +3,7 @@ import type { Forum, SignalPage } from "../board/model";
 import { answers } from "../board/Knowledge";
 import { prefix, types } from "../board/CommunityHub";
 
-export const modes = ["latest", "active", "questions"] as const;
+export const modes = ["latest", "active", "questions", "knowledge"] as const;
 export type Mode = typeof modes[number];
 export function modeOf(value: unknown): Mode {
   return modes.find((mode) => mode === value) || "latest";
@@ -43,20 +43,21 @@ export interface HighlightsResult {
 }
 export function highlights(
   snapshot: Snapshot, forums: Forum[], mode: Mode, count: number,
-  controls?: SignalPage,
+  controls?: SignalPage, forumId = 0,
 ): HighlightsResult {
-  const catalog = new Map(forums.map((forum) => [forum.id, forum]));
+  const catalog = new Map(forums.filter(f => !forumId || f.id === forumId).map((forum) => [forum.id, forum]));
   const stats = activity(snapshot).threads;
   const statusUnknown = mode === "questions" && (!controls || controls.partial);
-  const partial = snapshot.partial || statusUnknown;
+  const partial = snapshot.partial || statusUnknown || (mode === "knowledge" && (!controls || controls.partial));
   if (statusUnknown) return { rows: [], partial, statusUnknown };
-  const solved = mode === "questions" && controls ? answers(controls) : new Map<number, number>();
+  const solved = (mode === "questions" || mode === "knowledge") && controls ? answers(controls) : new Map<number, number>();
   const rows: Highlight[] = [];
   for (const topic of snapshot.topics) {
     const forum = catalog.get(topic.parent);
     const stat = stats.get(topic.id);
     if (!forum || !stat) continue;
     if (mode === "questions" && (prefix(topic.title) !== types[1] || solved.has(topic.id))) continue;
+    if (mode === "knowledge" && prefix(topic.title) !== types[3] && !solved.has(topic.id)) continue;
     rows.push({ topic, last: stat.last, forum, replies: stat.posts - 1 });
   }
   rows.sort((a, b) =>

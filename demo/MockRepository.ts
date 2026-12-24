@@ -27,7 +27,9 @@ import {
   Signal,
   SignalPage,
   validSignal,
+  controlTarget,
   Forum,
+  ForumRevision,
 } from "../src/webparts/board/model";
 import { Snapshot } from "../src/webparts/board/activity";
 import {
@@ -67,6 +69,7 @@ type Database = Record<Kind, Entry[]> & {
   history?: Record<string, Revision[]>;
   requests?: Record<string, { signature: string; id: number }>;
   extra?: Forum[];
+  forumEdits?: Record<number, ForumRevision>;
   reactions?: Signal[];
   controls?: Signal[];
 };
@@ -225,7 +228,7 @@ export class MockRepository implements Repository {
   }
   public async open(): Promise<BoardData> {
     return {
-      forums: forums.concat(this.read().extra || []),
+      forums: forums.concat(this.read().extra || []).map(f=>this.read().forumEdits?.[f.id]||f),
       admin: this.admin && !this.reader,
       user: 1,
       name: "Jamie Morgan",
@@ -340,7 +343,7 @@ export class MockRepository implements Repository {
     value: string,
     previous?: Signal,
   ): Promise<void> {
-    const control = target === "pin" || target === "answer";
+    const control = controlTarget(target);
     if (this.reader || (control && !this.admin)) throw new Error("403");
     validSignal(control, target, value);
     const db = this.read(),
@@ -369,6 +372,21 @@ export class MockRepository implements Repository {
       });
     db[field] = rows;
     localStorage.setItem(key, JSON.stringify(db));
+  }
+  public async forum(id:number):Promise<ForumRevision>{
+    const db=this.read();
+    const found=forums.concat(db.extra||[]).find(f=>f.id===id);
+    if(!found) throw Error("404");
+    return db.forumEdits?.[id] || {...found,version:"1"};
+  }
+  public async updateForum(forum:ForumRevision,category:string,title:string,description:string):Promise<void>{
+    if(this.reader||!this.admin) throw Error("403");
+    const current=await this.forum(forum.id);
+    if(current.version!==forum.version) throw Error("412");
+    const db=this.read();
+    db.forumEdits=db.forumEdits||{};
+    db.forumEdits[forum.id]={id:forum.id,category:clean(category,80),title:clean(title,120),description:clean(description,500),version:String(Number(current.version)+1)};
+    localStorage.setItem(key,JSON.stringify(db));
   }
   public async addForum(
     category: string,

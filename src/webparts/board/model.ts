@@ -4,6 +4,7 @@ export interface Forum {
   category: string;
   description: string;
 }
+export type ForumRevision = Forum & { version: string };
 export interface Entry {
   id: number;
   parent: number;
@@ -51,6 +52,8 @@ export interface Repository {
     previous?: Signal,
   ): Promise<void>;
   addForum(category: string, title: string, description: string): Promise<void>;
+  forum(id: number): Promise<ForumRevision>;
+  updateForum(forum: ForumRevision, category: string, title: string, description: string): Promise<void>;
   readonly scope: string;
   snapshot(): Promise<import("./activity").Snapshot>;
   open(): Promise<BoardData>;
@@ -129,20 +132,21 @@ export interface SignalPage {
   partial: boolean;
 }
 export const reactions = ["like", "thanks", "idea"];
-export function validSignal(
-  control: boolean,
-  target: string,
-  value: string,
-): void {
+export function controlTarget(target: string): boolean {
+  return target === "pin" || target === "answer" || target === "review";
+}
+export function validSignal(control: boolean, target: string, value: string): void {
   if (
-    control
-      ? !(target === "pin" || target === "answer") || !/^\d+$/.test(value)
+    control !== controlTarget(target) ||
+    (control
+      ? target === "review"
+        ? !/^(?:0|v1:\d{4}-\d{2}-\d{2}:[a-f0-9]{64})$/.test(value)
+        : !/^\d+$/.test(value)
       : /^poll:[1-9]\d*$/.test(target)
-        ? !["yes", "no", "abstain", ""].some((x) => x === value)
+        ? !["yes", "no", "abstain", ""].some(x => x === value)
         : !/^(topics|posts):[1-9]\d*$/.test(target) ||
-          (value !== "" && reactions.indexOf(value) < 0)
-  )
-    throw new Error("Invalid signal");
+          (value !== "" && reactions.indexOf(value) < 0))
+  ) throw new Error("Invalid signal");
 }
 export function latest(rows: Signal[]): Signal[] {
   const result = new Map<string, Signal>();

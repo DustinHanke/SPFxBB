@@ -7,7 +7,7 @@ declare global {
 }
 for (const theme of ["light", "dark"] as const) {
   test("mobile axe scan · " + theme, async ({ page }) => {
-    test.setTimeout(90000); // Eleven independent page scans on slower CI workers.
+    test.setTimeout(90000); // Multiple independent page scans on slower CI workers.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ colorScheme: theme });
     for (const [route, selector] of [
@@ -21,6 +21,7 @@ for (const theme of ["light", "dark"] as const) {
       ["/knowledge", "h2"],
       ["/people", "h2"],
       ["/digest", "h2"],
+      ["/mine", "h2"],
     ]) {
       await page.goto("about:blank");
       await page.goto("/?admin&lang=de#bb" + route);

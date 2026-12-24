@@ -14,6 +14,7 @@ interface Props {
   page: string;
   mode: string;
   count: number;
+  forumId?: number;
   german: boolean;
   dark?: boolean;
   theme?: Theme;
@@ -31,9 +32,11 @@ export function Highlights(props: Props): React.ReactElement {
   const mode = modeOf(props.mode);
   const count = countOf(props.count);
   const target = demo ? "" : boardPage(page, web);
-  const configured = target !== undefined;
+  const validForum = props.forumId === undefined || (Number.isSafeInteger(props.forumId) && props.forumId >= 0);
+  const configured = target !== undefined && validForum;
   const t = (en: string, de: string): string => german ? de : en;
-  const title = mode === "active" ? t("Most discussed recently", "Zuletzt meistdiskutiert")
+  const forumId = Number.isSafeInteger(props.forumId) && props.forumId! > 0 ? props.forumId! : 0;
+  const title = mode === "knowledge" ? t("Guides and solution candidates","Anleitungen und Lösungskandidaten") : mode === "active" ? t("Most discussed recently", "Zuletzt meistdiskutiert")
     : mode === "questions" ? t("Questions without an accepted answer", "Fragen ohne akzeptierte Lösung")
     : t("Latest discussions", "Aktuelle Diskussionen");
   const [view, set] = React.useState<{ loading: boolean; data?: HighlightsResult; error?: unknown }>({loading: true});
@@ -43,13 +46,13 @@ export function Highlights(props: Props): React.ReactElement {
     let current = true;
     set({loading: configured});
     if (configured) {
-      void Promise.all([repo.open(), repo.snapshot(), mode === "questions" ? repo.signals(0, true) : Promise.resolve(undefined)])
+      void Promise.all([repo.open(), repo.snapshot(), (mode === "questions" || mode === "knowledge") ? repo.signals(0, true) : Promise.resolve(undefined)])
         .then(([data, snapshot, controls]) => {
-          if (current) set({loading:false, data: highlights(snapshot, data.forums, mode, count, controls)});
+          if (current) set({loading:false, data: highlights(snapshot, data.forums, mode, count, controls, forumId)});
         }).catch((error: unknown) => { if (current) set({loading:false, error}); });
     }
     return () => { current = false; };
-  }, [repo, mode, count, target, tick, configured]);
+  }, [repo, mode, count, target, tick, configured, forumId]);
   return <FluentProvider theme={props.theme ?? (props.dark ? webDarkTheme : webLightTheme)} lang={german ? "de" : "en"}>
     <section aria-label={title} className={styles.panel}>
       <div className={styles.head}>
@@ -58,7 +61,7 @@ export function Highlights(props: Props): React.ReactElement {
           aria-label={t("Refresh highlights", "Übersicht aktualisieren")} disabled={view.loading}
           onClick={() => reload(x => x + 1)} />}
       </div>
-      {!configured ? <MessageBar intent="warning"><MessageBarBody>{t("Configure the forum's Site Pages URL in this web part's settings.", "Die URL der Forumsseite in den Webpart-Einstellungen konfigurieren.")}</MessageBarBody></MessageBar>
+      {!configured ? <MessageBar intent="warning"><MessageBarBody>{!validForum ? t("Configure a valid forum ID.", "Eine gültige Foren-ID konfigurieren.") : t("Configure the forum's Site Pages URL in this web part's settings.", "Die URL der Forumsseite in den Webpart-Einstellungen konfigurieren.")}</MessageBarBody></MessageBar>
         : view.loading ? <Spinner label={t("Loading discussions", "Diskussionen werden geladen")} size="small" />
         : view.error ? <MessageBar intent="error"><MessageBarBody>{explain(view.error instanceof Error ? view.error : new Error("Unknown"), t)}</MessageBarBody></MessageBar>
         : view.data && <>

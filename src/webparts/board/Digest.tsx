@@ -38,6 +38,17 @@ export function download(text: string, name: string): void {
   a.click();
   setTimeout(() => URL.revokeObjectURL(href), 30000);
 }
+export function discussionCard(topic: Summary, t: Translate, base = location.href): string {
+  const url=topicUrl(topic,base);
+  const body: object[] = [
+    {type:"TextBlock",text:topic.title,weight:"Bolder",wrap:true},
+    {type:"TextBlock",text:t("SPFxBB discussion","SPFxBB-Diskussion"),wrap:true},
+  ];
+  return JSON.stringify({
+    "$schema":"http://adaptivecards.io/schemas/adaptive-card.json",type:"AdaptiveCard",version:"1.4",
+    body,actions:url.startsWith("https://")?[{type:"Action.OpenUrl",title:t("Open discussion","Diskussion öffnen"),url}]:[]
+  },null,2);
+}
 export function Share({
   topic,
   t,
@@ -74,6 +85,9 @@ export function Share({
             }}
           >
             {t("Copy link", "Link kopieren")}
+          </Button>
+          <Button icon={<ArrowDownloadRegular />} onClick={()=>download(discussionCard(topic,t),"SPFxBB-card-"+topic.id+".json")}>
+            {t("Export Adaptive Card","Adaptive Card exportieren")}
           </Button>
           {external ? (
             <>

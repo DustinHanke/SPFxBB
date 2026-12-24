@@ -1,3 +1,4 @@
+import { ReviewPanel } from "./KnowledgeReview";
 import * as React from "react";
 import {
   Badge,
@@ -108,7 +109,7 @@ export function answers(page: SignalPage): Map<number, number> {
   }
   return selected;
 }
-type Article = { topic: Entry; solution?: Entry };
+type Article = { topic: Entry; solution?: Entry; controls: SignalPage };
 export async function article(
   repo: Repository,
   summary: Summary,
@@ -121,14 +122,14 @@ export async function article(
     throw Error("404");
   const id = answers(signals).get(topic.id);
   if (!id) {
-    if (prefix(topic.title) === types[3]) return { topic };
+    if (prefix(topic.title) === types[3]) return { topic, controls: signals };
     throw Error("404");
   }
   const solution = (await repo.posts([id])).find(
     (p) => p.id === id && p.parent === topic.id,
   );
   if (!solution) throw Error("404");
-  return { topic, solution };
+  return { topic, solution, controls: signals };
 }
 export function articleText(a: Article, t: Translate): string {
   const { topic, solution } = a;
@@ -144,6 +145,19 @@ export function articleText(a: Article, t: Translate): string {
     topicUrl(topic) + (solution ? "/" + (solution.id - 1) : ""),
   ].join("\n\n");
 }
+export async function exportFaq(repo: Repository, candidates: Summary[], t: Translate): Promise<{text:string; omitted:number; included:number}> {
+  const articles: string[]=[];
+  let missed=0;
+  for(const candidate of candidates.slice(0,10)) {
+    try { articles.push(articleText(await article(repo,candidate),t)); }
+    catch { missed++; }
+  }
+  return {text:[t("FAQ · verified source excerpts","FAQ · geprüfte Quellenauszüge"),
+    t("Up to ten matching candidates; exports are copies, not published knowledge pages.","Bis zu zehn passende Kandidaten; Exportkopien, keine veröffentlichten Wissensseiten."),
+    ...articles,
+    t("Included","Enthalten")+": "+articles.length+" · "+t("Unavailable or changed","Nicht verfügbar oder geändert")+": "+missed].join("\n\n"),
+    included:articles.length,omitted:missed};
+}
 function Reader({
   summary,
   ctx,
@@ -153,9 +167,10 @@ function Reader({
 }): React.ReactElement {
   const { repo, t, stamp } = ctx;
   const [a, set] = React.useState<Article>(),
-    [error, fail] = React.useState("");
+    [error, fail] = React.useState(""), [revision, refresh] = React.useState(0);
   React.useEffect(() => {
     let active = true;
+    set(undefined); fail("");
     void article(repo, summary)
       .then((r) => {
         if (active) set(r);
@@ -166,7 +181,7 @@ function Reader({
     return () => {
       active = false;
     };
-  }, [repo, summary]);
+  }, [repo, summary, revision]);
   if (error)
     return (
       <MessageBar intent="warning">
@@ -193,6 +208,7 @@ function Reader({
           </small>
         </>
       )}
+      <ReviewPanel ctx={ctx} source={a} reload={()=>refresh(n=>n+1)} fresh={()=>article(repo,summary)} />
       <div className={css.actions}>
         <Button
           icon={<ArrowDownloadRegular />}
@@ -224,7 +240,7 @@ export function Knowledge({
     [forum, select] = React.useState(0),
     [kind, choose] = React.useState("library"),
     [limit, more] = React.useState(12),
-    [active, open] = React.useState(0);
+    [active, open] = React.useState(0), [exporting,setExporting]=React.useState(false), [exportNote,note]=React.useState("");
   React.useEffect(() => {
     let live = true;
     fail("");
@@ -279,7 +295,7 @@ export function Knowledge({
       (kind === "library" && (guide || done)) ||
       (kind === "solved" && done) ||
       (kind === "guides" && guide) ||
-      (kind === "open" && !done && prefix(x.title) === types[1])
+      (kind === "open" && !controls.partial && !done && prefix(x.title) === types[1])
     );
   });
   return (
@@ -347,6 +363,18 @@ export function Knowledge({
           </MessageBarBody>
         </MessageBar>
       )}
+      <div className={css.actions}>
+        <Button disabled={exporting || !matches.some(x=>prefix(x.title)===types[3]||solved.has(x.id))}
+          icon={<ArrowDownloadRegular />} onClick={async()=>{
+            setExporting(true);note("");
+            try {const result=await exportFaq(repo,matches.filter(x=>prefix(x.title)===types[3]||solved.has(x.id)),t);
+              if(result.included) download(result.text,"SPFxBB-FAQ.md");
+              note(t("Exported","Exportiert")+": "+result.included+" · "+t("Skipped","Übersprungen")+": "+result.omitted);
+            } catch {note(t("FAQ export failed","FAQ-Export fehlgeschlagen"));}
+            finally{setExporting(false);}
+          }}>{t("Export first 10 knowledge sources (FAQ)","Erste 10 Wissensquellen exportieren (FAQ)")}</Button>
+        {exportNote&&<span role="status">{exportNote}</span>}
+      </div>
       <Subtitle2 as="h3" block>
         {matches.length} {t("results", "Treffer")}
       </Subtitle2>

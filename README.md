@@ -1,6 +1,6 @@
 # SPFxBB
 
-Classic discussion forums for SharePoint Online. **2.1.0 · shared-audience edition**
+Classic discussion forums for SharePoint Online. **3.0.0 · shared-audience Core edition**
 
 Use a modern SharePoint page to host persistent discussions. Each forum groups related topics, replies and accepted answers. The web part uses the current user's SharePoint connection. No separate registration, hosted API, Graph permissions or external database is required for this edition.
 
@@ -14,7 +14,11 @@ Open **Knowledge → Read solution** in the English demo to see a generated arti
 
 ## 2.1 Intranet highlights
 
-Add the separate **SPFxBB Highlights** web part to a modern page in the same web. Configure the board page URL, view (latest discussions, most discussed recently, or questions without an accepted answer) and count. This read-only component uses existing lists and links to the board. Try three views with `?lang=en&highlights=1` in the local demo. See [limitations and setup](docs/CORE-2.md#21--intranet-highlights).
+Add the separate **SPFxBB Highlights** web part to a modern page in the same web. Configure the board page URL, view (latest discussions, most discussed recently, or questions without an accepted answer) and count. This read-only component uses existing lists and links to the board. Try the views with `?lang=en&highlights=1` in the local demo. See [limitations and setup](docs/CORE-2.md#21--intranet-highlights).
+
+## 3.0 Core
+
+Nested category folders, owner forum editing with optimistic concurrency, aggregate analytics/CSV, version-bound owner knowledge review, source-linked thread briefs and FAQ export, contributor recognition, personal activity and Adaptive Card export. Highlights now includes knowledge candidates and a per-forum filter. [See the Core 3.0 guide and tenant acceptance checks](docs/CORE-3.md). No Enterprise/AI backend is implied.
 
 ## Try a conversation
 
@@ -76,4 +80,4 @@ Markdown is rendered with a restricted set of elements. The renderer never injec
 
 Local coverage includes repository contracts, simulated paging over 10,000 topics, browser workflows, upload byte comparison and automated accessibility scans. Live SharePoint provisioning, authorization, file uploads, thresholds, accessibility with assistive technology and tenant rollout are pending. Run the tenant checks before using real content.
 
-Next priorities are tenant acceptance, durable activity summaries and a trusted write service for advanced moderation. This private repository has no public distribution license.
+Next priorities are tenant acceptance, durable activity summaries and a trusted write service for advanced moderation. No public distribution license has been selected.

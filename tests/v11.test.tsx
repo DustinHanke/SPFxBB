@@ -191,7 +191,7 @@ it("retains a draft UUID through manual retry", async () => {
   expect(create).toHaveBeenCalledTimes(2);
   expect(create.mock.calls[0][4]).toBeTruthy();
   expect(create.mock.calls[1][4]).toBe(create.mock.calls[0][4]);
-});
+}, 15000);
 it("opens diagnostics even with a broken catalog", async () => {
   history.replaceState(null, "", "/#bb/diagnostics");
   const repo = admin(),

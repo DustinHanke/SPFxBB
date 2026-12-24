@@ -38,7 +38,7 @@ const repo = new MockRepository(role === "reader", role === "admin");
 createRoot(document.getElementById("root")!).render(
   <>
     {params.has("highlights") && <div style={{display:"grid", gap:16, gridTemplateColumns:"repeat(auto-fit, minmax(240px, 1fr))", padding:16}}>
-      {["latest", "active", "questions"].map(mode => <Highlights key={mode} repo={repo} web="" page="" mode={mode}
+      {["latest", "active", "questions", "knowledge"].map(mode => <Highlights key={mode} repo={repo} web="" page="" mode={mode}
         count={3} german={german} demo dark={window.matchMedia("(prefers-color-scheme: dark)").matches} />)}
     </div>}
     <Board demo={picker} repo={repo} german={german} />

@@ -26,7 +26,8 @@
       "properties": {
         "page": "",
         "mode": "latest",
-        "count": 5
+        "count": 5,
+        "forumId": "0"
       }
     }
   ]

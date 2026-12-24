@@ -1,3 +1,5 @@
+import { contributionBadges } from "./Reputation";
+import type { SignalPage } from "./model";
 import * as React from "react";
 import {
   Badge,
@@ -110,12 +112,24 @@ export function People({
   ctx: Context;
   s: Snapshot;
 }): React.ReactElement {
-  const { t, stamp } = ctx;
+  const { t, stamp, repo, data } = ctx;
+  const [controls,setControls]=React.useState<SignalPage>();
+  const [order,sort]=React.useState("recent");
+  React.useEffect(()=>{
+    let active=true;void repo.signals(0,true).then(value=>{if(active)setControls(value)}).catch(()=>{if(active)setControls(undefined)});
+    return()=>{active=false};
+  },[repo,s]);
+  const forumIds=new Set(data.forums.map(f=>f.id));
+  const visibleTopics=s.topics.filter(x=>forumIds.has(x.parent));
+  const visibleIds=new Set(visibleTopics.map(x=>x.id));
+  const visible={...s,topics:visibleTopics,posts:s.posts.filter(x=>visibleIds.has(x.parent))};
+  const badges=contributionBadges(visible,controls);
   const [query, filter] = React.useState(""),
     [limit, more] = React.useState(12);
-  const people = contributors(s).filter(
+  const people = contributors(visible).filter(
     (a) => a[0].author.toLowerCase().indexOf(query.trim().toLowerCase()) >= 0,
   );
+  if(order==="accepted"&&controls&&!controls.partial)people.sort((a,b)=>(badges.get(b[0].owner)?.accepted||0)-(badges.get(a[0].owner)?.accepted||0)||b.length-a.length);
   return (
     <section>
       <Title2 as="h2" block>
@@ -127,6 +141,13 @@ export function People({
           "Basis sind bis zu 200 aktuelle Themen und 200 Antworten zu diesen Themen.",
         )}
       </p>
+      <p>{t("Contribution badges describe observed board activity, not expertise or staff performance. Self-accepted replies are excluded.","Beitragsabzeichen beschreiben erfasste Forenaktivität, nicht Expertise oder Mitarbeiterleistung. Eigene akzeptierte Antworten sind ausgeschlossen.")}</p>
+      <Field label={t("Contributor order","Autorenreihenfolge")}>
+        <Select value={order} onChange={(_,choice)=>{sort(choice.value);more(12);}}>
+          <option value="recent">{t("Most contributions","Meiste Beiträge")}</option>
+          <option value="accepted" disabled={!controls||controls.partial}>{t("Most observed accepted answers","Meiste erfasste Lösungen")}</option>
+        </Select>
+      </Field>
       <Field label={t("Find a person", "Person suchen")}>
         <Input
           value={query}
@@ -140,6 +161,7 @@ export function People({
         {people.slice(0, limit).map((rows) => {
           const person = rows[0],
             count = rows.filter((x) => s.topics.indexOf(x) >= 0).length;
+          const earned=badges.get(person.owner);
           return (
             <Card key={person.owner} appearance="outline">
               <Persona
@@ -154,6 +176,10 @@ export function People({
                 <Badge appearance="tint" color="informative">
                   {rows.length - count} {t("replies", "Antworten")}
                 </Badge>
+              </div>
+              <div className={css.actions}>
+                {!!earned?.guides && <Badge appearance="tint">{t("Guide author","Anleitungsautor")} · {earned.guides}</Badge>}
+                {!!earned?.accepted && <Badge color="success" appearance="tint">{t("Accepted answers","Akzeptierte Lösungen")} · {earned.accepted}</Badge>}
               </div>
               <Subtitle2>
                 {t("Recent contributions", "Letzte Beiträge")}

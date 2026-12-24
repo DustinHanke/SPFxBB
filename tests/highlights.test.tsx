@@ -54,3 +54,7 @@ it("shows same-web deep links with no direct writes as a reader",async()=>{
   expect(within(region).getByRole("link",{name:"Open forum"}).getAttribute("href")).toBe(web+"/SitePages/Forum.aspx#bb");
   expect(within(region).getAllByRole("link").some(x=>/^https:\/\/tenant\.example\/sites\/a\/SitePages\/Forum\.aspx#bb\/\d+\/\d+$/.test(x.getAttribute("href")||""))).toBe(true);
 });
+it("shows guides and solution candidates scoped to visible forums",()=>{
+ expect(highlights(snapshot,forums,"knowledge",5,controls).rows.map(r=>r.topic.id)).toEqual([2]);
+ expect(highlights(snapshot,forums,"knowledge",5,controls,99).rows).toEqual([]);
+});

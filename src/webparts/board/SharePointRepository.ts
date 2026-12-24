@@ -11,11 +11,13 @@ import {
   Signal,
   SignalPage,
   validSignal,
+  controlTarget,
 } from "./model";
 import { Snapshot, limit, Summary } from "./activity";
 import type { SPHttpClient } from "@microsoft/sp-http";
 import {
   BoardData,
+  ForumRevision,
   clean,
   Entry,
   Kind,
@@ -400,14 +402,14 @@ export class SharePointRepository implements Repository {
     value: string,
     previous?: Signal,
   ): Promise<void> {
-    const control = target === "pin" || target === "answer";
+    const control = controlTarget(target);
     validSignal(control, target, value);
     const path = list(control ? "BBControls" : "BBReactions") + "/items";
     if (previous) {
       if (
         !previous.version ||
         previous.version === "*" ||
-        previous.target !== target
+        previous.target !== target || previous.topic !== topic
       )
         throw new Error("412");
       await this.request(
@@ -422,6 +424,20 @@ export class SharePointRepository implements Repository {
         BBText: value,
       });
     }
+  }
+  public async forum(id: number): Promise<ForumRevision> {
+    let header = "";
+    const row = await this.request<{ Id: number; Title: string; BBCategory: string; BBText: string; "@odata.etag"?: string; "odata.etag"?: string }>(
+      list("BBForums") + "/items(" + key(id) + ")?$select=Id,Title,BBCategory,BBText",
+      undefined, undefined, headers=>{header=headers?.get("ETag")||"";}
+    );
+    if(row.Id!==id) throw Error("404");
+    return {id:row.Id,title:row.Title,category:row.BBCategory,description:row.BBText,version:row["@odata.etag"]||row["odata.etag"]||header};
+  }
+  public async updateForum(forum: ForumRevision, category: string, title: string, description: string): Promise<void> {
+    if(!forum.version?.trim()||forum.version.trim()==="*") throw Error("Missing ETag");
+    await this.request(list("BBForums")+"/items("+key(forum.id)+")",
+      {Title:clean(title,120),BBCategory:clean(category,80),BBText:clean(description,500)},forum.version);
   }
   public async addForum(
     category: string,

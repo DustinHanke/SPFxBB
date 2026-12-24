@@ -3,9 +3,11 @@
   "solution": {
     "name": "spfx-bb",
     "id": "726e59b8-e37c-42ad-a648-364efe1b87ec",
-    "version": "2.1.0.0",
+    "version": "3.0.0.0",
     "includeClientSideAssets": true,
     "skipFeatureDeployment": true
   },
-  "paths": { "zippedPackage": "solution/spfx-bb.sppkg" }
+  "paths": {
+    "zippedPackage": "solution/spfx-bb.sppkg"
+  }
 }

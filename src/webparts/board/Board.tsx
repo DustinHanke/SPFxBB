@@ -1,3 +1,8 @@
+import { ForumManager } from "./ForumManager";
+import { MyActivity } from "./MyActivity";
+import { ThreadBrief } from "./ThreadBrief";
+import { AdminDashboard } from "./AdminDashboard";
+import { categoryTree, CategoryNode } from "./CategoryTree";
 import { Knowledge, Similar } from "./Knowledge";
 import { BookOpenRegular } from "@fluentui/react-icons";
 import { Digest, Share } from "./Digest";
@@ -229,7 +234,7 @@ function View({
               if (
                 hash === "#bb/people" ||
                 hash === "#bb/digest" ||
-                hash === "#bb/knowledge"
+                hash === "#bb/knowledge" || hash === "#bb/mine"
               )
                 fail(t("Activity unavailable", "Aktivität nicht verfügbar"));
             }
@@ -346,9 +351,7 @@ function View({
           .toLowerCase()
           .indexOf(query.trim().toLowerCase()) >= 0,
     ) || [];
-  const categories = matches
-    .map((x) => x.category)
-    .filter((x, i, a) => a.indexOf(x) === i);
+  const categories = categoryTree(matches);
   function summary(forumId: number, topicId?: number): React.ReactNode {
     return snapshot && data ? (
       <Stats
@@ -361,6 +364,20 @@ function View({
         user={data.user}
       />
     ) : null;
+  }
+  function category(node: CategoryNode, depth: number): React.ReactElement {
+    return <React.Fragment key={node.path}>
+      <Subtitle2 as={depth === 0 ? "h3" : depth === 1 ? "h4" : depth === 2 ? "h5" : "h6"} block>
+        {depth ? node.path : node.label}
+      </Subtitle2>
+      {node.forums.map(x => <div className={css.row} key={x.id}>
+        <Avatar aria-hidden="true" size={40} shape="square" name={x.title} color="colorful" />
+        <div><Link className={css.forumLink} href={link(x.id)}><strong>{x.title}</strong></Link>
+          <span>{x.description}</span></div>
+        {summary(x.id)}<ChevronRightRegular aria-hidden="true" />
+      </div>)}
+      {node.children.map(child => category(child, depth + 1))}
+    </React.Fragment>;
   }
   function quote(item: Entry): void {
     compose("posts");
@@ -468,7 +485,7 @@ function View({
   return (
     <FileSource.Provider value={repo}>
       <div
-        data-spfxbb="2.0"
+        data-spfxbb="3.0"
         data-theme={dark === undefined ? undefined : dark ? "dark" : "light"}
         className={css.board}
         lang={german ? "de" : "en"}
@@ -524,6 +541,9 @@ function View({
               >
                 <BookOpenRegular />
                 {t("Knowledge", "Wissen")}
+              </Link>
+              <Link href="#bb/mine" aria-current={hash === "#bb/mine" ? "page" : undefined}>
+                <PulseRegular />{t("My activity","Meine Aktivitäten")}
               </Link>
               {data?.admin && (
                 <Link
@@ -583,7 +603,9 @@ function View({
             <SkeletonItem size={64} />
           </Skeleton>
         )}
-        {ctx && hash === "#bb/knowledge" ? (
+        {ctx && hash === "#bb/mine" ? (
+          snapshot ? <MyActivity ctx={ctx} s={snapshot} /> : !failure && <p role="status">{t("Loading…", "Laden…")}</p>
+        ) : ctx && hash === "#bb/knowledge" ? (
           snapshot ? (
             <Knowledge ctx={ctx} s={snapshot} />
           ) : (
@@ -612,6 +634,8 @@ function View({
           />
         ) : ctx && hash === "#bb/setup" && data?.admin ? (
           <>
+            {snapshot && <AdminDashboard ctx={ctx} s={snapshot} />}
+            <ForumManager ctx={ctx} onSaved={refresh} />
             <Setup ctx={ctx} />
             <Queue ctx={ctx} />
           </>
@@ -670,6 +694,7 @@ function View({
                       </Link>
                     )}
                   </div>
+                  {topic && !draft && <ThreadBrief ctx={ctx} topic={topic} />}
                   {topic && prefix(topic.title) === "[Poll] " && community.poll}
                   {community.notice}
                 </>
@@ -687,39 +712,11 @@ function View({
                   </MessageBarBody>
                 </MessageBar>
               )}
-              {!f &&
-                categories.map((category) => (
-                  <Card
-                    appearance="outline"
-                    className={css.group}
-                    key={category}
-                  >
-                    <Subtitle2 as="h3" block>
-                      {category}
-                    </Subtitle2>
-                    {matches
-                      .filter((x) => x.category === category)
-                      .map((x) => (
-                        <div className={css.row} key={x.id}>
-                          <Avatar
-                            aria-hidden="true"
-                            size={40}
-                            shape="square"
-                            name={x.title}
-                            color="colorful"
-                          />
-                          <div>
-                            <Link className={css.forumLink} href={link(x.id)}>
-                              <strong>{x.title}</strong>
-                            </Link>
-                            <span>{x.description}</span>
-                          </div>
-                          {summary(x.id)}
-                          <ChevronRightRegular aria-hidden="true" />
-                        </div>
-                      ))}
-                  </Card>
-                ))}
+              {!f && categories.map(node => (
+                <Card appearance="outline" className={css.group} key={node.path}>
+                  {category(node, 0)}
+                </Card>
+              ))}
               {!f && !matches.length && (
                 <p>{t("No matching forums.", "Keine passenden Foren.")}</p>
               )}

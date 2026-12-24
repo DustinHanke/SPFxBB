@@ -6,7 +6,7 @@ test("system theme follows the device without losing the open draft", async ({
   await page.goto("/?lang=en#bb/1/12");
   await page.getByRole("button", { name: "Reply", exact: true }).click();
   await page.getByLabel("Message").fill("Preserved");
-  const surface = page.locator('[data-spfxbb="2.0"]');
+  const surface = page.locator('[data-spfxbb="3.0"]');
   const theme = () =>
     surface.evaluate((el) =>
       getComputedStyle(el).getPropertyValue("--colorNeutralBackground1"),

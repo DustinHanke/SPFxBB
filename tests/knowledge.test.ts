@@ -91,3 +91,18 @@ it("includes old topics with recent replies but excludes other forums", async ()
   expect(recent(s, 1, 3, now).map((x) => x.topic.id)).toEqual([14]);
   expect(recent(s, 1, 3, now + 86400000)).toEqual([]);
 });
+
+it("exports selected FAQ sources and reports unavailable candidates without fabricating content",async()=>{
+ const {exportFaq}=await import("../src/webparts/board/Knowledge");
+ const topic=await repo.topic(14);
+ const result=await exportFaq(repo,[topic,{...topic,id:987}],en=>en);
+ expect(result.included).toBe(1);expect(result.omitted).toBe(1);
+ expect(result.text).toContain(topic.body);expect(result.text).toContain("Unavailable or changed: 1");
+});
+it("exports a source-linked adaptive card without query parameters",async()=>{
+ const {discussionCard}=await import("../src/webparts/board/Digest");
+ const topic=await repo.topic(14);
+ const card=JSON.parse(discussionCard(topic,en=>en,"https://tenant.example/sites/a/SitePages/board.aspx?secret=test"));
+ expect(card.type).toBe("AdaptiveCard");expect(card.actions[0].url).toBe("https://tenant.example/sites/a/SitePages/board.aspx#bb/3/14");
+ expect(JSON.stringify(card)).not.toContain("secret");
+});
