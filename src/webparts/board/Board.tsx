@@ -1,3 +1,5 @@
+import { Digest, Share } from "./Digest";
+import { CalendarRegular } from "@fluentui/react-icons";
 import { People, TopicOptions, topicName, prefix } from "./CommunityHub";
 import { PeopleRegular } from "@fluentui/react-icons";
 import {
@@ -222,7 +224,7 @@ function View({
           .catch(() => {
             if (active) {
               setSnapshot(undefined);
-              if (hash === "#bb/people")
+              if (hash === "#bb/people" || hash === "#bb/digest")
                 fail(t("Activity unavailable", "Aktivität nicht verfügbar"));
             }
           });
@@ -460,7 +462,7 @@ function View({
   return (
     <FileSource.Provider value={repo}>
       <div
-        data-spfxbb="1.3"
+        data-spfxbb="1.4"
         data-theme={dark === undefined ? undefined : dark ? "dark" : "light"}
         className={css.board}
         lang={german ? "de" : "en"}
@@ -502,6 +504,13 @@ function View({
               >
                 <PeopleRegular />
                 {t("People", "Personen")}
+              </Link>
+              <Link
+                href="#bb/digest"
+                aria-current={hash === "#bb/digest" ? "page" : undefined}
+              >
+                <CalendarRegular />
+                {t("Digest", "Rückblick")}
               </Link>
               {data?.admin && (
                 <Link
@@ -561,9 +570,13 @@ function View({
             <SkeletonItem size={64} />
           </Skeleton>
         )}
-        {ctx && hash === "#bb/people" ? (
+        {ctx && (hash === "#bb/people" || hash === "#bb/digest") ? (
           snapshot ? (
-            <People ctx={ctx} s={snapshot} />
+            hash === "#bb/people" ? (
+              <People ctx={ctx} s={snapshot} />
+            ) : (
+              <Digest ctx={ctx} s={snapshot} />
+            )
           ) : (
             <p role="status">
               {t("Waiting for activity data.", "Warte auf Aktivitätsdaten.")}
@@ -630,6 +643,7 @@ function View({
                   <div className={css.actions}>
                     <Toggle kind="saved" ctx={ctx} id={id} changed={changed} />
                     <Toggle kind="watch" ctx={ctx} id={id} changed={changed} />
+                    {topic && <Share topic={topic} t={t} demo={!!demo} />}
                     {community.pin}
                     {community.answer > 0 && (
                       <Link href={link(f, id, community.answer - 1)}>

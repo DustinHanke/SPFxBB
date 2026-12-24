@@ -331,3 +331,12 @@
   gap: var(--spacingHorizontalL);
   margin-block: var(--spacingVerticalL);
 }
+.board .share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacingHorizontalL);
+  flex-basis: 100%;
+  padding: var(--spacingHorizontalM);
+  background: var(--colorNeutralBackground2);
+}

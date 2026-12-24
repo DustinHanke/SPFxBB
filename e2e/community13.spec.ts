@@ -21,3 +21,15 @@ test("find an active contributor", async ({ page }) => {
   await page.getByLabel("Find a person").fill("Sam Lee");
   await expect(page.getByText("Sam Lee", { exact: true })).toBeVisible();
 });
+test("digest downloads a plain text summary and sharing stays local in demo", async ({
+  page,
+}) => {
+  await page.goto("/?lang=en#bb/1/12");
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  await expect(page.getByText("Demo link only")).toBeVisible();
+  await expect(page.locator("a[href^='mailto:']")).toHaveCount(0);
+  await page.getByRole("link", { name: "Digest" }).click();
+  const event = page.waitForEvent("download");
+  await page.getByText("Download digest").click();
+  expect((await event).suggestedFilename()).toBe("SPFxBB-7d.txt");
+});
