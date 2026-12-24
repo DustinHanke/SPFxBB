@@ -1,0 +1,12 @@
+node_modules/
+dist/
+lib/
+lib-commonjs/
+temp/
+release/
+sharepoint/solution/
+test-results/
+playwright-report/
+*.log
+.env*
+*.module.scss.ts
