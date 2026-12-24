@@ -1,10 +1,12 @@
 # SPFxBB
 
-Classic discussion forums for SharePoint Online. **1.0.0 · shared-audience edition**
+Classic discussion forums for SharePoint Online. **1.1.0 · shared-audience edition**
 
 Use a modern SharePoint page to host persistent discussions. Each forum groups related topics, replies and accepted answers. The web part uses the current user's SharePoint connection. No separate registration, hosted API, Graph permissions or external database is required for this edition.
 
 ![SPFxBB showing activity and last posts by forum](docs/board.png)
+
+**Upgrading from 1.0?** Read the [upgrade and rollback guide](docs/UPGRADE.md). Owners can inspect the schema at `#bb/diagnostics` even if a list is missing. Open **History** on any post to compare revisions. The demo simulates these features and uses direct search.
 
 ## Try a conversation
 
@@ -55,10 +57,10 @@ Markdown is rendered with a restricted set of elements. The renderer never injec
 
 - One shared audience per web and one web part per page. The board owns the #bb hash. Use separate sites for different audiences.
 - The catalog supports 100 forums. Summary queries fetch up to 200 topics and 200 replies plus overflow sentinels. Partial totals are minimums. Author cards and notifications can miss older discussions.
-- Search reads at most 40 topics and 40 replies per page plus sentinels and missing parent topics. Filters apply to the current page. Continue to search older pages even if the current page has no matches.
+- Indexed search reads up to 40 hits per page. Direct list search reads at most 40 topics and 40 replies per page plus sentinels and missing parent topics. Filters apply to the current page. Continue to search older pages even if the current page has no matches.
 - Up to 40 saved and 40 followed topics per device and user. Visiting a later reply advances the read marker past earlier replies. In-app indicators refresh on navigation. No background notifications, Teams or email delivery.
 - A forum displays pins from the first 40 active topics across the latest 500 control rows. Reaction and control displays are bounded to 500 records per thread. Concurrent initial reactions may create duplicate rows, so the latest row per author and target wins.
-- Review status is an administrative record. It does not hide a post. Members with direct list access can modify fields on their own rows. Enforced thread locking, restricted subforums, delegated moderators and tamper-resistant parent relationships need additional access controls and remain outside 1.0.
+- Review status is an administrative record. It does not hide a post. Members with direct list access can modify fields on their own rows. Enforced thread locking, restricted subforums, delegated moderators and tamper-resistant parent relationships need additional access controls and remain outside Core.
 
 ## Validation
 

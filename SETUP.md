@@ -1,16 +1,18 @@
-# SPFxBB 1.0.0 pilot setup
+# SPFxBB 1.1.0 pilot setup
 
 Start in a dedicated, owner-only SharePoint Online test web. Use non-sensitive data. All board instances in a web share the same lists. Keep the web private until permissions have been verified.
 
 ## 1. Provision storage
 
+Review the [1.0 upgrade instructions](docs/UPGRADE.md) first. Run the command with `-WhatIf` to preview changes. Keep the schema matrix in the repository at its original path.
+
 Use PowerShell 7 with PnP.PowerShell and your approved interactive Entra application as a test site owner. Run from the repository root.
 
 ```powershell
-./scripts/Initialize-Board.ps1 -SiteUrl https://TENANT.sharepoint.com/sites/bb-test -ClientId YOUR-APP-GUID
+./scripts/Initialize-Board.ps1 -Ensure -SiteUrl https://TENANT.sharepoint.com/sites/bb-test -ClientId YOUR-APP-GUID
 ```
 
-The script creates missing lists, fields and a library, enables list versioning, disables native list attachments and reapplies list settings. It leaves access grants to the owner. Never run against similarly named business lists. Check existing fields before upgrading. Existing topic and post IDs must be preserved.
+The script creates missing lists, fields and a library, enables list versioning, disables native list attachments for newly created lists. It reports configuration differences on existing stores. It leaves access grants to the owner. Never run against similarly named business lists. Check existing fields before upgrading. Existing topic and post IDs must be preserved.
 
 All six generic lists use required Title and BBText (multiple lines, plain text, no append). Except for BBForums each list also needs a required indexed Number field BBParentId. Use the exact internal names.
 
@@ -41,7 +43,7 @@ Owners need full control including access to all reports. Validate actual permis
 
 ## 3. Deploy or upgrade
 
-1. Build with Node 24, `npm ci` and `npm run build`. Alternatively use the matching 1.0.0 package.
+1. Build with Node 24, `npm ci` and `npm run build`. Alternatively use the matching 1.1.0 package.
 2. Upload the .sppkg to the test App Catalog. Limit installation to the pilot site, install or upgrade the app there, then add SPFxBB to one modern page. The package retains its original solution and web part IDs. Upgrading from 0.1 or 0.2 requires the new lists and library before activation.
 3. As owner open Manage and add a forum. Alternatively create a BBForums row with Title “Welcome”, BBCategory “Community” and BBText “Introduce yourself”. Publish the pilot page to its test audience.
 4. For rollback remove the web part and restore the prior package or uninstall the pilot app. Lists and files persist. Keep a backup of data and prior packages. No destructive data migration is included.
