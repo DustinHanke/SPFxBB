@@ -60,3 +60,13 @@ it("marks observed ranking partial when source checks are capped",async()=>{
  expect(result.skippedArticles).toBe(1);expect(result.partial).toBe(true);
  expect(result.scores).toEqual([]);
 });
+
+it("extended mode includes older readable contribution targets not present in the default window",async()=>{
+ const repo=new MockRepository(false,true);
+ await repo.signal(12,"answer","1");
+ const {buildExtendedReputation}=await import("../src/webparts/board/ReputationScore");
+ const result=await buildExtendedReputation(repo,[1,2,3,4,5]);
+ expect(result.extended).toBe(true);
+ expect(result.partial).toBe(false);
+ expect(result.scores.find(r=>r.name==="Mia Klein")).toMatchObject({accepted:1,points:3});
+});

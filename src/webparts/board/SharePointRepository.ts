@@ -1,3 +1,4 @@
+import { boundedHistory,historyLimits,HistoryWindow,stopIfCancelled } from "./HistoryWindow";
 import { acceptsPublicProfileStore, parsePublicProfile, validPublicProfile, PublicProfileData, PublicProfileRecord } from "./PublicProfile";
 import { renamedTopicTitle } from "./model";
 import { DirectoryProfileData, normalizeProperty, sameTenantPhoto } from "./DirectoryProfile";
@@ -124,6 +125,25 @@ export class SharePointRepository implements Repository {
     private url: string,
     private config: Parameters<SPHttpClient["fetch"]>[1],
   ) {}
+  public async historyWindow(signal?:AbortSignal,includeReactions=true):Promise<HistoryWindow>{
+    type Envelope={value:Row[];"@odata.nextLink"?:string;"odata.nextLink"?:string};
+    const query=(path:string,before:number|undefined,take:number)=>path+
+      (before?"&$filter=Id lt "+key(before):"")+"&$orderby=Id desc&$top="+(take+1);
+    const more=(x:Envelope)=>!!x["@odata.nextLink"]||!!x["odata.nextLink"];
+    const readSummary=(kind:Kind,maximum:number)=>boundedHistory<Summary>(async(before,take)=>{
+      const result=await this.request<Envelope>(query(list(lists[kind])+"/items?$select=Id,Title,BBParentId,Created,Author/Id,Author/Title&$expand=Author",before,take));
+      return {more:more(result),rows:result.value.map(row=>({id:row.Id,title:row.Title,parent:row.BBParentId,created:row.Created,owner:row.Author?.Id||0,author:row.Author?.Title||"—"}))};
+    },maximum,200,signal);
+    const readSignals=(control:boolean,maximum:number)=>boundedHistory<Signal>(async(before,take)=>{
+      const result=await this.request<Envelope>(query(list(control?"BBControls":"BBReactions")+"/items?$select=Id,Title,BBParentId,BBText,Created,Modified,Author/Id,Author/Title&$expand=Author",before,take));
+      return {more:more(result),rows:result.value.map(row=>({id:row.Id,topic:row.BBParentId,target:row.Title,value:row.BBText==="-"?"":row.BBText||"",user:row.Author?.Id||0,author:row.Author?.Title,created:row.Created,modified:row.Modified,version:row["@odata.etag"]||row["odata.etag"]||""}))};
+    },maximum,250,signal);
+    const [topics,posts]=await Promise.all([readSummary("topics",historyLimits.topics),readSummary("posts",historyLimits.replies)]);
+    stopIfCancelled(signal);
+    const [controls,reactions]=await Promise.all([readSignals(true,historyLimits.controls),includeReactions?readSignals(false,historyLimits.reactions):Promise.resolve({rows:[],partial:false})]);
+    stopIfCancelled(signal);
+    return {snapshot:{topics:topics.rows.reverse(),posts:posts.rows.reverse(),partial:topics.partial||posts.partial},controls,reactions};
+  }
   private async request<T>(
     path: string,
     data?: object,

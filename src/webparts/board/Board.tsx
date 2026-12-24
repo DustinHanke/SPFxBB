@@ -526,7 +526,7 @@ function View({
   return (
     <FileSource.Provider value={repo}>
       <div
-        data-spfxbb="3.4"
+        data-spfxbb="3.5"
         data-theme={dark === undefined ? undefined : dark ? "dark" : "light"}
         className={css.board}
         lang={german ? "de" : "en"}

@@ -1,3 +1,4 @@
+import { historyLimits,HistoryWindow,stopIfCancelled } from "../src/webparts/board/HistoryWindow";
 import { PublicProfileData,PublicProfileRecord,validPublicProfile } from "../src/webparts/board/PublicProfile";
 import { renamedTopicTitle } from "../src/webparts/board/model";
 import type {DirectoryProfileData} from "../src/webparts/board/DirectoryProfile";
@@ -384,6 +385,13 @@ export class MockRepository implements Repository {
       posts: posts.length > chunk ? posts[chunk - 1].id : 0,
     };
     return { hits, next: next.topics || next.posts ? next : undefined };
+  }
+  public async historyWindow(signal?:AbortSignal,includeReactions=true):Promise<HistoryWindow>{
+    stopIfCancelled(signal);
+    const db=this.read();
+    const topics=db.topics.slice(-historyLimits.topics),posts=db.posts.slice(-historyLimits.replies);
+    const controls=(db.controls||[]).slice(-historyLimits.controls).reverse(),reactions=includeReactions?(db.reactions||[]).slice(-historyLimits.reactions).reverse():[];
+    return {snapshot:{topics,posts,partial:db.topics.length>topics.length||db.posts.length>posts.length},controls:{rows:controls,partial:(db.controls||[]).length>controls.length},reactions:{rows:reactions,partial:includeReactions&&(db.reactions||[]).length>reactions.length}};
   }
   public async signals(topic: number, control: boolean): Promise<SignalPage> {
     const rows = (this.read()[control ? "controls" : "reactions"] || [])

@@ -1,3 +1,4 @@
+import { historyLimits,stopIfCancelled,HistoryWindow } from "./HistoryWindow";
 import type { Snapshot, Summary } from "./activity";
 import type { Repository, Signal, SignalPage } from "./model";
 import { article } from "./Knowledge";
@@ -14,6 +15,8 @@ export interface ReputationResult {
   partial:boolean;
   verifiedArticles:number;
   skippedArticles:number;
+  extended?:boolean;
+  counts?:{topics:number;replies:number;controls:number;reactions:number};
 }
 export const weights={helpful:1,reaction:1,accepted:3} as const;
 const articleLimit=20;
@@ -80,20 +83,30 @@ export function scoreReputation(
 export async function buildReputation(
  repo:Repository,s:Snapshot,forumIds:number[],maxArticles=articleLimit,
 ):Promise<ReputationResult>{
- const visible=visibleSnapshot(s,forumIds),topics=new Map(visible.topics.map(x=>[x.id,x]));
  const [controls,reactions]=await Promise.all([repo.signals(0,true),repo.signals(0,false)]);
+ return reputationFromWindow(repo,{snapshot:s,controls,reactions},forumIds,maxArticles,false);
+}
+export async function buildExtendedReputation(repo:Repository,forumIds:number[],signal?:AbortSignal):Promise<ReputationResult>{
+ const history=await repo.historyWindow(signal,true);
+ return reputationFromWindow(repo,history,forumIds,historyLimits.articles,true,signal);
+}
+async function reputationFromWindow(repo:Repository,window:HistoryWindow,forumIds:number[],maxArticles:number,extended:boolean,signal?:AbortSignal):Promise<ReputationResult>{
+ stopIfCancelled(signal);
+ const {snapshot:s,controls,reactions}=window;
+ const visible=visibleSnapshot(s,forumIds),topics=new Map(visible.topics.map(x=>[x.id,x]));
  // Only current active positive votes need a source re-read. Stale revision
  // targets may be observed here but will be ignored after fingerprint comparison.
  const active=newest(reactions.rows,row=>/^helpful:[1-9]\d*:[a-f0-9]{64}$/.test(row.target)&&
     row.target.split(":")[1]===String(row.topic)&&topics.has(row.topic)?row.target+":"+row.user:undefined)
     .filter(row=>row.value==="yes").sort((a,b)=>b.id-a.id);
  const candidates=Array.from(new Set(active.map(row=>row.topic)));
- const cap=Math.min(articleLimit,Math.max(0,Number.isInteger(maxArticles)?maxArticles:articleLimit));
+ const cap=Math.min(extended?historyLimits.articles:articleLimit,Math.max(0,Number.isInteger(maxArticles)?maxArticles:articleLimit));
  const verified:VerifiedArticle[]=[];
  let skipped=Math.max(0,candidates.length-cap);
  // Bounded batches avoid issuing all per-article SharePoint requests simultaneously.
  const checks=candidates.slice(0,cap);
  for(let start=0;start<checks.length;start+=4){
+  stopIfCancelled(signal);
   const batch=await Promise.all(checks.slice(start,start+4).map(async id=>{
    try{
     const source=await article(repo,topics.get(id)!);
@@ -103,9 +116,10 @@ export async function buildReputation(
     return {topic:id,target:"helpful:"+id+":"+hash,owner:recipient.owner,name:recipient.author};
    }catch{return undefined;}
   }));
+  stopIfCancelled(signal);
   for(const entry of batch)if(entry)verified.push(entry);else skipped++;
  }
- return {scores:scoreReputation(visible,controls,reactions,verified),partial:visible.partial||controls.partial||reactions.partial||skipped>0,verifiedArticles:verified.length,skippedArticles:skipped};
+ return {scores:scoreReputation(visible,controls,reactions,verified),partial:visible.partial||controls.partial||reactions.partial||skipped>0,verifiedArticles:verified.length,skippedArticles:skipped,extended,counts:{topics:visible.topics.length,replies:visible.posts.length,controls:controls.rows.length,reactions:reactions.rows.length}};
 }
 export function rankScores(scores:Score[],mode:"points"|"helpful"="points"){
  const value=(s:Score)=>mode==="helpful"?s.helpful+s.reactions:s.points;

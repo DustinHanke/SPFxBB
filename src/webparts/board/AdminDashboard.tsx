@@ -1,3 +1,4 @@
+import type { HistoryWindow } from "./HistoryWindow";
 import * as React from "react";
 import { Badge, Button, Card, Link, MessageBar, MessageBarBody, Subtitle2, Text, Title2 } from "@fluentui/react-components";
 import { ArrowDownloadRegular } from "@fluentui/react-icons";
@@ -60,25 +61,35 @@ export function metricsCsv(rows: ForumMetrics[], partial: boolean): string {
 export function AdminDashboard({ctx,s}:{ctx:Context;s:Snapshot}):React.ReactElement | null {
   const {data,repo,t}=ctx;
   const [controls,set]=React.useState<SignalPage>();
-  const [failed,fail]=React.useState(false);
+  const [failed,fail]=React.useState(false),[extended,extend]=React.useState(false),[history,setHistory]=React.useState<HistoryWindow>(),[busy,wait]=React.useState(false);
   React.useEffect(()=>{
-    let active=true;
-    if (data.admin) void repo.signals(0,true).then(value=>{if(active)set(value)}).catch(()=>{if(active)fail(true)});
-    return ()=>{active=false};
-  },[repo,data.admin,s]);
+    let active=true;const controller=new AbortController();fail(false);setHistory(undefined);set(undefined);wait(extended);
+    if(data.admin){
+      if(extended)void repo.historyWindow(controller.signal,false).then(value=>{if(active){setHistory(value);set(value.controls);wait(false);}}).catch(()=>{if(active){fail(true);wait(false);}});
+      else void repo.signals(0,true).then(value=>{if(active)set(value)}).catch(()=>{if(active)fail(true)});
+    }
+    return ()=>{active=false;controller.abort();};
+  },[repo,data.admin,s,extended]);
   if(!data.admin) return null;
-  const rows=forumMetrics(s,data.forums,controls), limited=s.partial;
+  const source=history?.snapshot||s, limited=source.partial, unavailable=extended&&!history;
+  const rows=unavailable?[]:forumMetrics(source,data.forums,controls);
   const solved=controls&&!controls.partial?answers(controls):undefined;
   const visible=new Set(data.forums.map(f=>f.id));
-  const gaps=solved?s.topics.filter(x=>visible.has(x.parent)&&prefix(x.title)===types[1]&&!solved.has(x.id))
+  const gaps=solved?source.topics.filter(x=>visible.has(x.parent)&&prefix(x.title)===types[1]&&!solved.has(x.id))
     .sort((a,b)=>a.created.localeCompare(b.created)).slice(0,10):[];
   return <section aria-label={t("Community analytics","Community-Statistik")}>
     <Title2 as="h2" block>{t("Community analytics","Community-Statistik")}</Title2>
-    <p>{t("Observed activity in up to 200 topics and 200 replies. Not an all-time report.","Erfasste Aktivitäten aus bis zu 200 Themen und 200 Antworten. Keine Gesamtstatistik.")}</p>
+    <p>{extended?t("Extended scan of readable sources, up to 2,000 topics and replies each and 5,000 control rows.","Erweiterter Scan lesbarer Quellen: je bis zu 2.000 Themen und Antworten sowie 5.000 Steuerungseinträge."):t("Observed activity in up to 200 topics and 200 replies. Not an all-time report.","Erfasste Aktivitäten aus bis zu 200 Themen und 200 Antworten. Keine Gesamtstatistik.")}</p>
+    <div className={css.actions}>
+      {!extended?<Button onClick={()=>extend(true)}>{t("Scan extended analytics","Erweiterte Statistik prüfen")}</Button>:<Button onClick={()=>extend(false)}>{busy?t("Cancel analytics scan","Statistikscan abbrechen"):t("Return to recent analytics","Zur aktuellen Statistik")}</Button>}
+      <Button icon={<ArrowDownloadRegular/>} disabled={unavailable} onClick={()=>download(metricsCsv(rows,limited),extended?"SPFxBB-forum-metrics-extended.csv":"SPFxBB-forum-metrics.csv")}>{t("Export forum metrics (CSV)","Forenstatistik exportieren (CSV)")}</Button>
+    </div>
+    {extended&&busy&&<p role="status">{t("Scanning history; no extended metrics published yet.","Verlauf wird geprüft; noch keine erweiterten Kennzahlen veröffentlicht.")}</p>}
+    {extended&&history&&!limited&&!history.controls.partial&&<Text size={200}>{t("All readable source pages exhausted within the limits at retrieval. Not a transactional snapshot.","Alle lesbaren Quellseiten innerhalb der Grenzen erfasst. Kein transaktionaler Snapshot.")}</Text>}
+    {extended&&failed&&<MessageBar intent="warning"><MessageBarBody>{t("Extended scan failed; return to recent analytics or retry. No extended metrics are published.","Erweiterter Scan fehlgeschlagen; zur aktuellen Statistik zurückkehren oder erneut versuchen. Keine erweiterten Kennzahlen veröffentlicht.")}</MessageBarBody></MessageBar>}
     {(limited || controls?.partial || failed) && <MessageBar intent="warning"><MessageBarBody>
       {t("Incomplete activity or answer markers. Counts are minimums; unavailable metrics are shown as unknown.","Unvollständige Aktivitäten oder Lösungsmarkierungen. Zahlen sind Mindestwerte; unbekannte Werte werden gekennzeichnet.")}
     </MessageBarBody></MessageBar>}
-    <Button icon={<ArrowDownloadRegular/>} onClick={()=>download(metricsCsv(rows,limited), "SPFxBB-forum-metrics.csv")}>{t("Export forum metrics (CSV)","Forenstatistik exportieren (CSV)")}</Button>
     <div className={css.directory}>
       {rows.map(row=><Card appearance="outline" key={row.forum.id}>
         <Subtitle2 as="h3"><Link href={"#bb/"+row.forum.id}>{row.forum.title}</Link></Subtitle2>

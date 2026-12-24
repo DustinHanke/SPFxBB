@@ -1,3 +1,4 @@
+import type { HistoryWindow } from "./HistoryWindow";
 import type { PublicProfileData, PublicProfileRecord } from "./PublicProfile";
 import type { DirectoryProfileData } from "./DirectoryProfile";
 import type { PersonalState, PersonalRecord } from "./PersonalState";
@@ -59,6 +60,7 @@ export interface Repository {
   updateForum(forum: ForumRevision, category: string, title: string, description: string): Promise<void>;
   readonly scope: string;
   snapshot(): Promise<import("./activity").Snapshot>;
+  historyWindow(signal?:AbortSignal,includeReactions?:boolean):Promise<HistoryWindow>;
   open(): Promise<BoardData>;
   page(kind: Kind, parent: number, after?: number): Promise<Page>;
   topic(id: number): Promise<Entry>;
