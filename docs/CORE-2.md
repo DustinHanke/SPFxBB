@@ -25,3 +25,11 @@ Opening an article reads the current topic and its controls again. A solution mu
 Upgrade the App Catalog package following SETUP.md. Existing 1.2 stores need no migration. Test as reader, member and owner. Verify that members can change their own vote, readers cannot submit votes, removed solutions disappear on refresh, and exported sources link to the correct page. Confirm the selected tenant allows Teams sharing and mail links. Review permissions and data handling before enabling use with internal content.
 
 This branch implements the shared-audience Core edition. Separate audiences still require separate secured sites. Trusted moderation, cross-list lock serialization, private forums within a site, background delivery, AI summaries and Copilot integration remain outside this build. No live tenant acceptance is implied.
+
+## 2.1 · Intranet highlights
+
+Add **SPFxBB Highlights** to a modern page in the same web as the forum lists. In its property pane, set the URL of the board's Site Pages .aspx page (absolute HTTPS or server-relative, no query or fragment) and choose a view and 1–20 topics. Multiple instances can show latest discussions, most discussed (by observed replies) or explicitly typed questions without an accepted answer. It is read-only and uses the current user's SharePoint connection. Each link opens the original board, not a second board instance. No additional schema, service, or Graph permissions are needed.
+
+Latest activity and reply counts use the same bounded 200-topic/200-reply snapshot as the board. The most-discussed view is not an all-time ranking. The questions view is suppressed if the controls response is incomplete (including an OData continuation link); it does not treat unknown status as unsolved. Readability and the underlying shared-audience permission model still apply. The highlights page does not grant access to the board or lists. Check with a real reader and a user without list access before rollout.
+
+Preview the three independent instances in the local demo with `?lang=en&highlights=1`. Production instances use the configured same-web board URL. No background polling; refresh manually. Live property-pane, hosting, theme, cross-page links and tenant acceptance remain to be verified in SharePoint.

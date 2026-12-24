@@ -111,3 +111,8 @@ it("releases a failed snapshot so a later request can succeed", async () => {
   await expect(api.snapshot()).resolves.toEqual({ topics: [], posts: [], partial: false });
   expect(fetch).toHaveBeenCalledTimes(4);
 });
+
+it.each(["@odata.nextLink","odata.nextLink"])("marks a paginated controls response incomplete (%s)", async key => {
+  const fetch = vi.fn().mockResolvedValue(response({value:[],[key]:"next"}));
+  await expect(repository(fetch).signals(0,true)).resolves.toEqual({rows:[],partial:true});
+});

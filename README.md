@@ -1,6 +1,6 @@
 # SPFxBB
 
-Classic discussion forums for SharePoint Online. **2.0.0 · shared-audience edition**
+Classic discussion forums for SharePoint Online. **2.1.0 · shared-audience edition**
 
 Use a modern SharePoint page to host persistent discussions. Each forum groups related topics, replies and accepted answers. The web part uses the current user's SharePoint connection. No separate registration, hosted API, Graph permissions or external database is required for this edition.
 
@@ -11,6 +11,10 @@ Use a modern SharePoint page to host persistent discussions. Each forum groups r
 ## 2.0 Core walkthrough
 
 Open **Knowledge → Read solution** in the English demo to see a generated article with a linked source. Use **Export article** to save a text copy. In a new topic, choose **Question**, include a hashtag and check related discussions before posting. Choose **Poll** for a public yes/no/abstain vote. The board keeps its shared audience and uses the existing 1.1 schema. See the [version notes and pilot checklist](docs/CORE-2.md) for limits and behavior.
+
+## 2.1 Intranet highlights
+
+Add the separate **SPFxBB Highlights** web part to a modern page in the same web. Configure the board page URL, view (latest discussions, most discussed recently, or questions without an accepted answer) and count. This read-only component uses existing lists and links to the board. Try three views with `?lang=en&highlights=1` in the local demo. See [limitations and setup](docs/CORE-2.md#21--intranet-highlights).
 
 ## Try a conversation
 

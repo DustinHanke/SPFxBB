@@ -9,6 +9,14 @@
           "manifest": "./src/webparts/board/BoardWebPart.manifest.json"
         }
       ]
+    },
+    "spfx-bb-highlights-web-part": {
+      "components": [
+        {
+          "entrypoint": "./lib/webparts/highlights/HighlightsWebPart.js",
+          "manifest": "./src/webparts/highlights/HighlightsWebPart.manifest.json"
+        }
+      ]
     }
   },
   "externals": {},

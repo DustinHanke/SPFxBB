@@ -376,14 +376,14 @@ export class SharePointRepository implements Repository {
     return { hits, next: next.topics || next.posts ? next : undefined };
   }
   public async signals(topic: number, control: boolean): Promise<SignalPage> {
-    const rows = await this.request<{ value: Row[] }>(
+    const rows = await this.request<{ value: Row[]; "@odata.nextLink"?: string; "odata.nextLink"?: string }>(
       list(control ? "BBControls" : "BBReactions") +
         "/items?$select=Id,Title,BBParentId,BBText,Author/Id&$expand=Author" +
         (topic ? "&$filter=BBParentId eq " + key(topic) : "") +
         "&$orderby=Id desc&$top=501",
     );
     return {
-      partial: rows.value.length > 500,
+      partial: rows.value.length > 500 || !!rows["@odata.nextLink"] || !!rows["odata.nextLink"],
       rows: rows.value.slice(0, 500).map((row) => ({
         topic: row.BBParentId,
         id: row.Id,

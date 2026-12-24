@@ -1,0 +1,33 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx/client-side-web-part-manifest.schema.json",
+  "id": "552e2cf0-084c-494c-8d54-b32492834497",
+  "alias": "HighlightsWebPart",
+  "componentType": "WebPart",
+  "version": "*",
+  "manifestVersion": 2,
+  "requiresCustomScript": false,
+  "supportedHosts": [
+    "SharePointWebPart"
+  ],
+  "supportsThemeVariants": true,
+  "preconfiguredEntries": [
+    {
+      "groupId": "1edbd9a8-0bfb-4aa2-9afd-14b8c45dd489",
+      "group": {
+        "default": "Community"
+      },
+      "title": {
+        "default": "SPFxBB Highlights"
+      },
+      "description": {
+        "default": "Recent discussions, active topics and open questions"
+      },
+      "officeFabricIconFontName": "Forum",
+      "properties": {
+        "page": "",
+        "mode": "latest",
+        "count": 5
+      }
+    }
+  ]
+}

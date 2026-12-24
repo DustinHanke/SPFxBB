@@ -1,6 +1,6 @@
 {
   "name": "spfx-bb",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "engines": {
     "node": "24.x"
@@ -21,6 +21,7 @@
     "@microsoft/sp-component-base": "1.24.2",
     "@microsoft/sp-core-library": "1.24.2",
     "@microsoft/sp-http": "1.24.2",
+    "@microsoft/sp-property-pane": "1.24.2",
     "@microsoft/sp-webpart-base": "1.24.2",
     "react": "18.3.1",
     "react-dom": "18.3.1",
