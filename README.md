@@ -1,6 +1,6 @@
 # SPFxBB
 
-Classic discussion forums for SharePoint Online. **1.1.0 · shared-audience edition**
+Classic discussion forums for SharePoint Online. **1.1.1 · shared-audience edition**
 
 Use a modern SharePoint page to host persistent discussions. Each forum groups related topics, replies and accepted answers. The web part uses the current user's SharePoint connection. No separate registration, hosted API, Graph permissions or external database is required for this edition.
 

@@ -168,16 +168,16 @@ export class MockRepository implements Repository {
         name: s.name,
         meta: {
           BaseTemplate: s.template,
-          ReadSecurity: s.read,
-          WriteSecurity: s.write,
+          ReadSecurity: s.read ?? 1,
+          WriteSecurity: s.write ?? 1,
           EnableVersioning: true,
           EffectiveBasePermissions: { Low: 2147483647 },
         },
         fields: Object.keys(s.fields)
-          .concat(s.request ? ["BBRequestId"] : [])
+          .concat(s.request ? [matrix.requestField] : [])
           .map((k) => ({
             InternalName: k,
-            TypeAsString: s.fields[k] || "Text",
+            TypeAsString: s.fields[k] || matrix.requestType,
             Indexed: k === matrix.index || k === matrix.requestField,
             Required: k !== matrix.requestField,
             EnforceUniqueValues: k === matrix.requestField,

@@ -133,6 +133,14 @@ export function Search({ repo, data, t, stamp }: Context): React.ReactElement {
         </small>
       </form>
       {error && <p role="alert">{error}</p>}
+      {page?.source === "search" && page.dropped > 0 && (
+        <p role="status">
+          {t(
+            "Some search results are unavailable.",
+            "Einige Suchergebnisse sind nicht verfügbar.",
+          )}
+        </p>
+      )}
       {page?.source === "search" && (
         <p>
           {t(

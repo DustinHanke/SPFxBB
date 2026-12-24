@@ -39,3 +39,13 @@ Run the three interactive checks in [SETUP](../SETUP.md). Append `--fresh` after
 ## Rollback
 
 Remove the pilot web part and restore the previous application using the App Catalog procedure approved for your tenant. Keep all lists, columns, request IDs, indexes and files. Verify a legacy submission before reopening. The previous client omits the optional request field and offers no duplicate protection. Review outstanding drafts first.
+
+## 1.1.1 review notes
+
+A legacy installation without BBRequestId stays unmarked on rerun. The package version can be 1.1.1 while a verified legacy storage schema is still 1.0. No request IDs are backfilled.
+
+For each new discussion list the script reads back the type and index before enabling uniqueness, then verifies both flags. If either check fails, stop and inspect the new list before sharing. A second run treats it as an existing list. The script will report missing constraints and leave them for manual review.
+
+BBFiles uses library permissions. Provisioning checks its template and warns if file versioning is disabled. It leaves library versioning and grants untouched. Use the role checks in SETUP to verify actual access, including denial of overwrite and delete for members.
+
+Search requests one extra row for paging when totals are unavailable. The UI shows up to 40 hits and a general notice when individual rows are unavailable. A wholly malformed nonempty result is an error. Verify ListId and ListItemID mapping on the pilot site.

@@ -2,8 +2,9 @@
 export interface Spec {
   name: string;
   template: number;
-  read: number;
-  write: number;
+  read?: number;
+  write?: number;
+  recommendVersioning?: boolean;
   fields: Record<string, string | undefined>;
   request?: boolean;
 }
@@ -12,6 +13,7 @@ export interface Matrix {
   version: string;
   index: string;
   requestField: string;
+  requestType: string;
 }
 export interface Field {
   InternalName: string;
@@ -47,10 +49,10 @@ export interface SchemaReport {
   enabled: string[];
 }
 export type Role = "owner" | "member" | "reader";
-export function usable(field?: Field): boolean {
+export function usable(matrix: Matrix, field?: Field): boolean {
   return (
-    field?.InternalName === "BBRequestId" &&
-    field.TypeAsString === "Text" &&
+    field?.InternalName === matrix.requestField &&
+    field.TypeAsString === matrix.requestType &&
     field.Indexed === true &&
     field.EnforceUniqueValues === true
   );
@@ -109,7 +111,11 @@ export function assess(
     )
       issue(name, "permission.level");
     if (m.BaseTemplate !== spec.template) issue(name, "list.type");
-    if (spec.template === 101) continue;
+    if (spec.template === 101) {
+      if (spec.recommendVersioning && !m.EnableVersioning)
+        issue(name, "history.disabled", undefined, true);
+      continue;
+    }
     if (m.ReadSecurity !== spec.read || m.WriteSecurity !== spec.write)
       issue(name, "permission.items");
     if (!m.EnableVersioning) issue(name, "history.disabled");
@@ -130,7 +136,7 @@ export function assess(
     }
     if (spec.request) {
       const f = p.fields.find((x) => x.InternalName === matrix.requestField);
-      if (usable(f)) enabled.push(name);
+      if (usable(matrix, f)) enabled.push(name);
       else if (!f)
         issue(
           name,
@@ -139,7 +145,7 @@ export function assess(
           marker !== matrix.version,
         );
       else {
-        if (f.TypeAsString !== "Text")
+        if (f.TypeAsString !== matrix.requestType)
           issue(name, "field.type", matrix.requestField);
         if (!f.Indexed) issue(name, "field.noindex", matrix.requestField);
         if (!f.EnforceUniqueValues)

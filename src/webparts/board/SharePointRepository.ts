@@ -259,7 +259,7 @@ export class SharePointRepository implements Repository {
     try {
       const item = await this.request<{ Id: number }>(path, {
         ...payload,
-        BBRequestId: requestId,
+        [matrix.requestField]: requestId,
       });
       return key(item.Id);
     } catch (error) {
@@ -270,11 +270,15 @@ export class SharePointRepository implements Repository {
       )
         throw error;
       // A status alone cannot prove that a previous submission succeeded.
-      let found: { value: Array<Row & { BBRequestId: string }> };
+      let found: { value: Array<Row & Record<string, unknown>> };
       try {
         found = await this.request(
           path +
-            "?$select=Id,Title,BBParentId,BBText,BBRequestId,Author/Id&$expand=Author&$filter=BBRequestId eq '" +
+            "?$select=Id,Title,BBParentId,BBText," +
+            matrix.requestField +
+            ",Author/Id&$expand=Author&$filter=" +
+            matrix.requestField +
+            " eq '" +
             requestId +
             "'&$top=2",
         );
@@ -294,7 +298,7 @@ export class SharePointRepository implements Repository {
       const row = found.value[0];
       if (
         found.value.length !== 1 ||
-        row.BBRequestId !== requestId ||
+        row[matrix.requestField] !== requestId ||
         row.Author?.Id !== me.Id ||
         row.BBParentId !== parent ||
         row.Title !== payload.Title ||
@@ -511,7 +515,9 @@ export class SharePointRepository implements Repository {
     const columns = await this.request<{ value: Field[] }>(
       list(name) +
         "/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,Required&$filter=" +
-        (requestOnly ? "InternalName eq 'BBRequestId'" : "Hidden eq false") +
+        (requestOnly
+          ? "InternalName eq '" + matrix.requestField + "'"
+          : "Hidden eq false") +
         "&$top=200",
     );
     if (
@@ -526,7 +532,7 @@ export class SharePointRepository implements Repository {
     try {
       const fields = await this.columns(lists[kind], true);
       if (!fields.length) return "legacy";
-      return usable(fields[0]) ? "enabled" : "invalid";
+      return usable(matrix, fields[0]) ? "enabled" : "invalid";
     } catch (e) {
       if ((e as Error).message === "403") return "denied";
       return "unknown";
@@ -607,11 +613,10 @@ export class SharePointRepository implements Repository {
         ),
       );
       const start = cursor?.start || 0;
+      const path = searchPath(text, start, ids);
       let response: SearchEnvelope | undefined;
       try {
-        response = await this.request<SearchEnvelope>(
-          searchPath(text, start, ids),
-        );
+        response = await this.request<SearchEnvelope>(path);
       } catch (e) {
         reason = (e as Error).message;
         if (reason !== "403" && reason !== "400") throw e;

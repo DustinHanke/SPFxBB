@@ -201,7 +201,7 @@ export interface HistoryPage {
 }
 export type SearchResult = SearchPage &
   (
-    | { source: "search"; total?: number }
+    | { source: "search"; total?: number; dropped: number }
     | { source: "fallback"; reason: string }
   );
 export type Protection =

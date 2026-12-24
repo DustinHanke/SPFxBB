@@ -27,9 +27,16 @@ foreach ($spec in $matrix.lists) {
         $complete = $false
         continue
     } else { Write-Output "Keep $name" }
-    if ($library) { continue }
+    if ($library) {
+        # Library permissions are inspected by the role checks, separately from list item security.
+        if ($list -and $spec.recommendVersioning) {
+            $libraryInfo = Get-PnPList -Identity $name -Includes EnableVersioning
+            if (!$libraryInfo.EnableVersioning) { Write-Warning "$name file versioning is disabled. Review library settings." }
+        }
+        continue
+    }
     $columns = @{} + $spec.fields
-    if ($spec.request) { $columns[$matrix.requestField] = 'Text' }
+    if ($spec.request) { $columns[$matrix.requestField] = $matrix.requestType }
     $fields = if ($list) { Get-PnPField -List $name -Includes Indexed,Required,EnforceUniqueValues,TypeAsString } else { @() }
     foreach ($column in $columns.Keys) {
         $field = $fields | Where-Object InternalName -eq $column
@@ -63,7 +70,15 @@ foreach ($spec in $matrix.lists) {
             if ($indexed) { $settings.Indexed = $true }
             if ($column -eq 'BBText') { $settings.RichText = $false }
             if ($settings.Count) { Set-PnPField -List $name -Identity $column -Values $settings | Out-Null }
-            if ($request) { Set-PnPField -List $name -Identity $column -Values @{EnforceUniqueValues=$true} | Out-Null }
+            if ($request) {
+                $verified = Get-PnPField -List $name -Identity $column -Includes Indexed,TypeAsString
+                if (!$verified.Indexed -or $verified.TypeAsString -ne $matrix.requestType) {
+                    throw "$target index or type could not be verified. Inspect the new list before enabling uniqueness."
+                }
+                Set-PnPField -List $name -Identity $column -Values @{EnforceUniqueValues=$true} | Out-Null
+                $verified = Get-PnPField -List $name -Identity $column -Includes Indexed,EnforceUniqueValues
+                if (!$verified.Indexed -or !$verified.EnforceUniqueValues) { throw "$target uniqueness verification failed." }
+            }
         } elseif (!$WhatIfPreference) { $complete = $false }
     }
     if ($fresh) {

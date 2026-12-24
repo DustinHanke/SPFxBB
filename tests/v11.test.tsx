@@ -337,3 +337,91 @@ it("reports observed forum totals instead of the global window", async () => {
   expect(view.container.textContent).toContain("1+");
   expect(view.container.textContent).not.toContain("200+");
 });
+
+import { searchPath, hydrate } from "../src/webparts/board/SearchIndex";
+it("requires both distinct list IDs", () => {
+  for (const bad of [[], [uuid], [uuid, uuid], ["broken", uuid]])
+    expect(() => searchPath("text", 0, bad)).toThrow("search.invalid");
+});
+it.each(["*", "%", "_", "..."])(
+  "rejects punctuation-only input %s without scanning",
+  async (q) => {
+    const fetch = indexed();
+    await expect(repository(fetch).search(q)).rejects.toThrow("400");
+    expect(fetch).toHaveBeenCalledTimes(2);
+  },
+);
+it("quotes Unicode terms and keeps OData values inside the query", () => {
+  const path = searchPath("O'Brien &a=b 東京 *", 0, ids);
+  const params = new URL(path, "https://example.test").searchParams;
+  expect(params.get("querytext")).toContain(`"O''Brien" AND "&a=b" AND "東京"`);
+  expect(params.get("a")).toBeNull();
+  expect(params.get("rowlimit")).toBe("41");
+});
+const hitRow = (Value: string, id = "1") => ({
+  Cells: [
+    { Key: "ListId", Value },
+    { Key: "ListItemID", Value: id },
+  ],
+});
+function pageOfRows(Rows: ReturnType<typeof hitRow>[]) {
+  return { PrimaryQueryResult: { RelevantResults: { Table: { Rows } } } };
+}
+it("normalizes list IDs, drops malformed and foreign hits before reading", async () => {
+  const row = await admin().topic(1);
+  const read = vi.fn(async (kind: string, keys: number[]) =>
+    keys.map((id) => ({ ...row, id })),
+  );
+  const page = await hydrate(
+    pageOfRows([
+      hitRow(uuid),
+      hitRow("foreign"),
+      { Cells: [{} as never] },
+      hitRow(uuid, "2"),
+    ]),
+    ids.map((x) => "{" + x.toUpperCase() + "}"),
+    0,
+    read,
+  );
+  expect(page).toMatchObject({ dropped: 2 });
+  expect(page.hits).toHaveLength(2);
+  expect(read.mock.calls[0][1]).toEqual([1, 2]);
+});
+it("rejects a completely malformed page without reads", async () => {
+  const read = vi.fn();
+  await expect(
+    hydrate(pageOfRows([hitRow("foreign")]), ids, 0, read),
+  ).rejects.toThrow("search.invalid");
+  expect(read).not.toHaveBeenCalled();
+});
+it("distinguishes deleted rows from malformed search responses", async () => {
+  expect(
+    await hydrate(pageOfRows([hitRow(uuid)]), ids, 0, async () => []),
+  ).toMatchObject({ hits: [], dropped: 1 });
+});
+it.each([40, 41])(
+  "uses a sentinel when TotalRows is missing (%i)",
+  async (n) => {
+    const rows = Array.from({ length: n }, (_, i) =>
+      hitRow(uuid, String(i + 1)),
+    );
+    const page = await hydrate(pageOfRows(rows), ids, 0, async () => []);
+    expect(page.next?.start).toBe(n === 41 ? 40 : undefined);
+  },
+);
+it("warns about file versioning independently of library permissions", async () => {
+  const { probes } = await admin().schema();
+  const meta = probes.find((p) => p.name === "BBFiles")!.meta!;
+  meta.EnableVersioning = false;
+  const report = assess(matrix, probes, "1.1");
+  expect(report.ok).toBe(true);
+  expect(report.issues).toContainEqual(
+    expect.objectContaining({
+      list: "BBFiles",
+      severity: "warning",
+      code: "history.disabled",
+    }),
+  );
+  meta.EffectiveBasePermissions.Low = 1;
+  expect(assess(matrix, probes, "1.1").ok).toBe(false);
+});

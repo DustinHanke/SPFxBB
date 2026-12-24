@@ -486,8 +486,8 @@ function View({
               {snapshot?.partial && (
                 <p role="status">
                   {t(
-                    "Recent activity only · counts are minimums for up to 200 topics and 200 replies.",
-                    "Nur letzte Aktivitäten · Mindestzahlen aus bis zu 200 Themen und 200 Antworten.",
+                    "Recent activity only · counts are minimums for up to 200 topics and 200 replies. Replies to older topics outside this window are excluded.",
+                    "Nur letzte Aktivitäten · Mindestzahlen aus bis zu 200 Themen und 200 Antworten. Antworten zu Themen außerhalb dieses Ausschnitts fehlen.",
                   )}
                 </p>
               )}

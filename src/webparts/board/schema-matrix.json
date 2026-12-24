@@ -45,8 +45,14 @@
       "write": 2,
       "fields": { "Title": "Text", "BBText": "Note", "BBParentId": "Number" }
     },
-    { "name": "BBFiles", "template": 101, "read": 1, "write": 1, "fields": {} }
+    {
+      "name": "BBFiles",
+      "template": 101,
+      "recommendVersioning": true,
+      "fields": {}
+    }
   ],
   "index": "BBParentId",
-  "requestField": "BBRequestId"
+  "requestField": "BBRequestId",
+  "requestType": "Text"
 }
