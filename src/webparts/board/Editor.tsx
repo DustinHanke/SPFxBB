@@ -1,3 +1,4 @@
+import { LocalFile } from "./Files";
 import * as React from "react";
 import Markdown from "react-markdown";
 import css from "./Board.module.scss";
@@ -26,7 +27,12 @@ export function Message({ body }: { body: string }): React.ReactElement {
         unwrapDisallowed
         components={{
           a: ({ href, children }) =>
-            href && /^https?:\/\//i.test(href) ? (
+            href &&
+            /^https:\/\/spfxbb\.invalid\/[0-9a-f]{32}\.(png|jpe?g|pdf)$/.test(
+              href,
+            ) ? (
+              <LocalFile name={href.split("/").pop()!}>{children}</LocalFile>
+            ) : href && /^https?:\/\//i.test(href) ? (
               <a href={href} target="_blank" rel="noopener noreferrer">
                 {children}
               </a>

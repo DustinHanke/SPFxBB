@@ -1,4 +1,9 @@
 import {
+  attachmentName,
+  Report,
+  ReportPage,
+} from "../src/webparts/board/model";
+import {
   Cursor,
   SearchPage,
   chunk,
@@ -291,5 +296,75 @@ export class MockRepository implements Repository {
       description: clean(description, 500),
     });
     localStorage.setItem(key, JSON.stringify(db));
+  }
+  private tickets(): Report[] {
+    return JSON.parse(localStorage.getItem("spfxbb.demo.reports") || "[]");
+  }
+  public async report(
+    topic: number,
+    reply: number,
+    reason: string,
+  ): Promise<void> {
+    if (this.reader) throw new Error("403");
+    const rows = this.tickets();
+    rows.unshift({
+      id: rows.length + 1,
+      topic,
+      reply,
+      reason: clean(reason, 500),
+      author: "Jamie Morgan",
+      created: new Date().toISOString(),
+      version: "1",
+      closed: false,
+    });
+    localStorage.setItem("spfxbb.demo.reports", JSON.stringify(rows));
+  }
+  public async reports(before?: number): Promise<ReportPage> {
+    if (!this.admin || this.reader) throw new Error("403");
+    const rows = this.tickets().filter((x) => !before || x.id < before);
+    return {
+      rows: rows.slice(0, 20),
+      next: rows.length > 20 ? rows[19].id : undefined,
+    };
+  }
+  public async resolve(report: Report): Promise<void> {
+    if (!this.admin || this.reader) throw new Error("403");
+    const rows = this.tickets(),
+      r = rows.find((x) => x.id === report.id);
+    if (!r || r.version !== report.version) throw new Error("412");
+    r.closed = true;
+    r.version = String(Number(r.version) + 1);
+    localStorage.setItem("spfxbb.demo.reports", JSON.stringify(rows));
+  }
+  private file(name: string, value?: File): Promise<Blob> {
+    return new Promise((resolve, reject) => {
+      const open = indexedDB.open("spfxbb.demo.files", 1);
+      open.onerror = () => reject(open.error);
+      open.onupgradeneeded = () => open.result.createObjectStore("files");
+      open.onsuccess = () => {
+        const db = open.result,
+          tx = db.transaction("files", value ? "readwrite" : "readonly");
+        const store = tx.objectStore("files");
+        const request = value ? store.add(value, name) : store.get(name);
+        tx.oncomplete = () => {
+          db.close();
+          if (value || request.result) resolve(value || request.result);
+          else reject(new Error("Missing file"));
+        };
+        tx.onabort = () => {
+          db.close();
+          reject(tx.error);
+        };
+      };
+    });
+  }
+  public async upload(file: File): Promise<string> {
+    if (this.reader) throw new Error("403");
+    const name = await attachmentName(file);
+    await this.file(name, file);
+    return "https://spfxbb.invalid/" + name;
+  }
+  public async download(name: string): Promise<Blob> {
+    return this.file(name);
   }
 }

@@ -6,6 +6,11 @@ import { Board } from "./Board";
 import { SharePointRepository } from "./SharePointRepository";
 
 export default class BoardWebPart extends BaseClientSideWebPart<{}> {
+  private dark?: boolean;
+  protected onThemeChanged(theme: { isInverted?: boolean } | undefined): void {
+    this.dark = theme?.isInverted;
+    if (this.root) this.render();
+  }
   private root?: Root;
   private repo?: SharePointRepository;
   public render(): void {
@@ -20,6 +25,7 @@ export default class BoardWebPart extends BaseClientSideWebPart<{}> {
     this.root.render(
       React.createElement(Board, {
         repo: this.repo,
+        dark: this.dark,
         german: /^de/i.test(pageContext.cultureInfo.currentUICultureName),
       }),
     );

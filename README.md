@@ -1,29 +1,35 @@
 # SPFxBB
 
-Classic discussion forums for SharePoint Online. **0.2.0 · pilot build**
+Classic discussion forums for SharePoint Online. **1.0.0 · shared-audience edition**
 
-Browse categories, filter forums, start a topic, reply, edit your own text and share a link to the discussion. English and German controls, responsive layout and system dark mode. No backend service required for this shared-audience pilot.
+Use a modern SharePoint page to host persistent discussions. Each forum groups related topics, replies and accepted answers. The web part uses the current user's SharePoint connection. No separate registration, hosted API, Graph permissions or external database is required for this edition.
 
-![SPFxBB demo with Community and Knowledge exchange forums](docs/board.png)
+![SPFxBB showing activity and last posts by forum](docs/board.png)
 
-## New in 0.2
+## Try a conversation
 
-- Forum and topic activity, counts and latest discussion links. Counts include opening posts on the forum page. Topic rows count replies only.
-- Local read markers by web, user and topic. Visiting a page advances the highest displayed reply ID. Jumping ahead marks earlier replies read on that device. Edits do not reset this marker.
-- Author cards with activity totals and up to five recent contributions. Select an author in a thread to open a card.
-- Quote a post or select text and use the Markdown toolbar. Preview before publishing. Quotes copy up to 1,200 characters into an editable draft.
-- Generate a single offline HTML demo with `npm run demo`. Open `release/SPFxBB-Demo.html` in a browser with local storage enabled.
-
-## Run locally
-
-Use Node 24 and npm. The lockfile uses the peer resolution settings in .npmrc.
+Use Node 24 and npm. The repository includes its dependency lockfile and npm peer settings.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the URL Vite prints. The standalone demo is marked MOCK. It uses fictional people and stores posts in browser localStorage under spfxbb.demo.v1. Use ?reader&lang=de for the German reader view or ?lang=en for an English member. Clear this key to reset the demo. Do not enter sensitive data.
+Open the URL Vite prints. Start a discussion in **Welcome & introductions**, quote a response, then choose **MOCK · Admin** to pin the discussion or accept an answer. Choose **MOCK · Reader** to see a read-only board. Add ?lang=de or ?lang=en to change the interface language. The fictional seed content is in English.
+
+Run `npm run demo` to build a standalone HTML file in release/SPFxBB-Demo.html. The role picker is only included in the demo. Demo discussions and reports live in localStorage. Demo files live in IndexedDB. Use fictional data and a browser that allows storage. Clear the demo's site data to reset it.
+
+## What ships
+
+| Area | Behavior |
+| --- | --- |
+| Discussions | Category and forum navigation, linked topics, replies, edit your own text with conflict detection, quotes, author cards and permalinks |
+| Editor | Markdown toolbar, preview, link and code formatting, PDF/JPEG/PNG attachments up to 5 MiB. New-topic and reply drafts survive internal navigation until the page closes |
+| Discovery | Filter forums, search titles, messages and authors by forum and UTC date, page through older results |
+| Community | One active reaction per identity and post in the UI, pinned topics, accepted answers and a review queue for reported content |
+| Personal | Device-local saved topics, followed topics and read markers. Opening Following checks the recent reply window for new activity |
+| Administration | Owners add forums, pin discussions, select solutions and mark reports reviewed. SharePoint controls the underlying lists |
+| Interface | German and English controls, responsive layout, system and SharePoint light/dark theme handling |
 
 ## Verify and package
 
@@ -35,22 +41,27 @@ npm run e2e
 npm run build
 ```
 
-Set CHROMIUM_PATH to use a local Chromium executable. The last command builds the production SPFx bundle and writes sharepoint/solution/spfx-bb.sppkg. See [pilot setup and permissions](SETUP.md) before deployment.
+Set CHROMIUM_PATH to use a local Chromium executable. Heft produces sharepoint/solution/spfx-bb.sppkg. See [installation, upgrade and acceptance checks](SETUP.md) before deploying. The package does not create its own lists. The PowerShell script provisions the schema. Assign and verify permissions separately.
 
-## How it works
+## Architecture and boundaries
 
-The SPFx 1.24.2 web part mounts React 18.3.1 and passes the current web and SPHttpClient to SharePointRepository. The standalone Vite entry point injects MockRepository instead. There is no mock fallback in SharePoint. Both implement the interface in src/webparts/board/model.ts.
+SPFx 1.24.2 mounts React 18.3.1. The web part injects SharePointRepository with SPHttpClient and the current web URL. The standalone demo injects MockRepository. There is no fallback to mock data in the web part.
 
-Board uses hash routes (#bb/forumId/topicId) and ID cursor pagination. Ten results are shown per page. Topics sort newest first and replies oldest first. The opening post lives on the topic row to avoid partially created discussions. Updates require an ETag. The underlying lists remain plain text. Markdown applies to existing content too. React Markdown renders a limited set of elements. Raw HTML is never injected, images are suppressed and only absolute HTTP(S) links are made clickable.
+The first message and title share a single topic row. Replies use indexed parent IDs. Each discussion page contains ten results ordered by ID. Updates use ETags. Reads retry 429 and 503 responses twice at most, within a ten-second per-attempt delay. Writes are never automatically retried. After an ambiguous network error check the discussion before resubmitting.
 
-Overview and author metadata are read with two bounded queries, up to 200 latest rows per list plus one overflow sentinel. No post bodies are requested for summaries. A partial snapshot shows minimum counts and may miss activity from older topics. The main paginated discussion remains accessible if the summaries fail. Local markers are optional and do not sync across devices.
+Markdown is rendered with a restricted set of elements. The renderer never injects supplied HTML. Remote image rendering is disabled. A quote copies up to 1,200 characters into an editable draft. Uploaded files retain the library's permissions and remain after canceling an edit. File checks are convenience checks. Configure tenant policies independently.
 
-## Validation and next milestones
+### Limits
 
-TypeScript, Heft packaging, ten automated unit/component checks and six Chromium scenarios passed locally. Browser tests exercise the demo. REST tests use a stub. PnP provisioning, tenant permissions, real REST responses, accessibility conformance and scale remain unverified.
+- One shared audience per web and one web part per page. The board owns the #bb hash. Use separate sites for different audiences.
+- The catalog supports 100 forums. Summary queries fetch up to 200 topics and 200 replies plus overflow sentinels. Partial totals are minimums. Author cards and notifications can miss older discussions.
+- Search reads at most 40 topics and 40 replies per page plus sentinels and missing parent topics. Filters apply to the current page. Continue to search older pages even if the current page has no matches.
+- Up to 40 saved and 40 followed topics per device and user. Visiting a later reply advances the read marker past earlier replies. In-app indicators refresh on navigation. No background notifications, Teams or email delivery.
+- A forum displays pins from the first 40 active topics across the latest 500 control rows. Reaction and control displays are bounded to 500 records per thread. Concurrent initial reactions may create duplicate rows, so the latest row per author and target wins.
+- Review status is an administrative record. It does not hide a post. Members with direct list access can modify fields on their own rows. Enforced thread locking, restricted subforums, delegated moderators and tamper-resistant parent relationships need additional access controls and remain outside 1.0.
 
-1. Complete [tenant acceptance](SETUP.md), including two-user conflicts, direct list permissions and large parent IDs with thousands of children. Add retry guidance for throttling.
-2. Add durable aggregates at scale, optional cross-device read markers, full search and attachments with matching permissions.
-3. Introduce a trusted write service before supporting moderation, locks or audience-specific rules. Add notification preferences and subscriptions.
+## Validation
 
-This repository is private. No publication or distribution license is implied.
+Local coverage includes repository contracts, simulated paging over 10,000 topics, browser workflows, upload byte comparison and automated accessibility scans. Live SharePoint provisioning, authorization, file uploads, thresholds, accessibility with assistive technology and tenant rollout are pending. Run the tenant checks before using real content.
+
+Next priorities are tenant acceptance, durable activity summaries and a trusted write service for advanced moderation. This private repository has no public distribution license.

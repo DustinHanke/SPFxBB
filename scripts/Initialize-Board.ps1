@@ -4,7 +4,7 @@
 param([Parameter(Mandatory)][uri]$SiteUrl,[Parameter(Mandatory)][guid]$ClientId)
 $ErrorActionPreference = 'Stop'
 Connect-PnPOnline -Url $SiteUrl.AbsoluteUri -ClientId $ClientId -Interactive
-foreach ($name in 'BBForums','BBTopics','BBPosts','BBReactions','BBControls') {
+foreach ($name in 'BBForums','BBTopics','BBPosts','BBReactions','BBControls','BBReports') {
     $list = Get-PnPList | Where-Object Title -eq $name
     if (!$list) {
         New-PnPList -Title $name -Template GenericList -Url "Lists/$name" | Out-Null
@@ -35,3 +35,14 @@ foreach ($name in 'BBForums','BBTopics','BBPosts','BBReactions','BBControls') {
     }
 }
 Write-Warning 'Permissions are inherited. Complete the access checklist in SETUP.md before sharing.'
+$reports = Get-PnPList -Identity 'BBReports'
+$reports.ReadSecurity = 2
+$reports.WriteSecurity = 2
+$reports.Update()
+Invoke-PnPQuery
+$files = Get-PnPList | Where-Object Title -eq 'BBFiles'
+if (!$files) {
+    New-PnPList -Title 'BBFiles' -Template DocumentLibrary -Url 'BBFiles' | Out-Null
+} elseif ($files.BaseTemplate -ne 101) {
+    throw 'BBFiles must be a document library'
+}

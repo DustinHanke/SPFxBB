@@ -1,37 +1,69 @@
-# Pilot setup
+# SPFxBB 1.0.0 pilot setup
 
-Use a new owner-only SharePoint Online test web. This build is for evaluation with non-sensitive data. Use one board per page. All instances in one web share the same lists. Do not point the setup script at existing business lists.
+Start in a dedicated, owner-only SharePoint Online test web. Use non-sensitive data. All board instances in a web share the same lists. Keep the web private until permissions have been verified.
 
-1. With PowerShell 7 and PnP.PowerShell, use your approved interactive Entra application and a test site owner account. Run `./scripts/Initialize-Board.ps1 -SiteUrl https://TENANT.sharepoint.com/sites/bb-test -ClientId YOUR-APP-GUID`. The script adds missing fields and reapplies list settings. It does not create access groups, grant access or seed data. Check each resulting setting. For manual setup use the schema below.
-2. On each list, stop inheriting permissions. Retain owners. Remove inherited broad grants, including site Members with Edit. Grant board readers Read on all three lists. Give board members Read on BBForums. On BBTopics and BBPosts grant a custom permission level copied from Read with Add Items and Edit Items. Exclude Delete Items, Manage Lists and Override List Behaviors. In Advanced Settings allow reading all items and editing only items created by the user. Verify effective permissions, including nested groups. Site owners and administrators are privileged.
-3. As owner add a BBForums row with Title “Welcome”, BBCategory “Community” and BBText “Introduce yourself”. Add more forums the same way. Keep list titles unchanged.
-4. Build with Node 24, `npm ci`, then `npm run build`. Upload `sharepoint/solution/spfx-bb.sppkg` to a test App Catalog. Limit deployment to the pilot site, install the app there if needed, edit a modern page, add **SPFxBB** and publish to the test audience. No Graph or app-only permissions are requested by the web part.
-5. Before sharing, run the acceptance checks. To roll back, remove the web part and uninstall the test app. Lists persist independently. Follow site retention policy before removing any data.
+## 1. Provision storage
 
-## Schema
+Use PowerShell 7 with PnP.PowerShell and your approved interactive Entra application as a test site owner. Run from the repository root.
 
-All three are generic lists with versioning enabled, attachments off, required Title and required BBText (multiple lines, plain text, no append). Use internal names exactly as shown.
+```powershell
+./scripts/Initialize-Board.ps1 -SiteUrl https://TENANT.sharepoint.com/sites/bb-test -ClientId YOUR-APP-GUID
+```
 
-| List | Extra required field | Purpose |
-| --- | --- | --- |
-| BBForums | BBCategory, single line | Group by text in ascending list ID order, maximum 100 forums |
-| BBTopics | BBParentId, indexed number | Forum item ID. Title and opening message are created together |
-| BBPosts | BBParentId, indexed number | Topic item ID. Title is Reply |
+The script creates missing lists, fields and a library, enables list versioning, disables native list attachments and reapplies list settings. It leaves access grants to the owner. Never run against similarly named business lists. Check existing fields before upgrading. Existing topic and post IDs must be preserved.
 
-IDs are local to the list. Created, Modified and Author are native fields. Do not delete parent rows with children. No automatic migrations or cascade deletes.
+All six generic lists use required Title and BBText (multiple lines, plain text, no append). Except for BBForums each list also needs a required indexed Number field BBParentId. Use the exact internal names.
 
-## Tenant acceptance checklist (pending)
+| Store | Data |
+| --- | --- |
+| BBForums | Required single-line BBCategory. Title is the forum name. BBText describes it |
+| BBTopics | Parent is a forum ID. Title and opening message share a row |
+| BBPosts | Parent is a topic ID. Title is Reply |
+| BBReactions | Parent is a topic ID. Title identifies the topic or reply target. BBText stores the reaction or a dash for removal |
+| BBControls | Parent is a topic ID. Title is pin or answer. BBText is a flag or accepted reply ID. Zero clears it |
+| BBReports | Parent is a topic ID. Title holds status and reply ID, zero for the opening post. BBText holds the reason |
+| BBFiles | Document library with the same audience as the conversations. Generated file names avoid overwriting existing files |
 
-- Use separate real reader and member accounts. Check list access directly and via the web part. Confirm a reader cannot create and a second member cannot edit the first member's item. Verify owners can maintain the catalog.
-- Confirm create, reply, edit and reload. Open two tabs and check a stale edit returns 412. Check that the OData responses include author, ETag and effective permission fields.
-- Check keyboard focus, high contrast, SharePoint host themes and deep links on desktop and phone. Confirm no clipped text in the actual page column.
-- Seed over 5,000 rows, including a high-volume parent. Verify filter selectivity, cursor ordering, latency and throttling. Page size alone does not bypass list thresholds.
-- Confirm setup reruns preserve rows. Record tenant build, browser, test identities by role and outcomes without storing credentials.
+SharePoint supplies author, dates and IDs. Numeric references are not cascaded. Avoid deleting parents. Apply your retention policy to list versions, reports, quoted text and uploaded files, including unlinked files.
 
-## Security boundary
+## 2. Restrict access before inviting anyone
 
-Every REST call runs as the current SharePoint user. List permissions and item-level edit rules are authoritative. UI controls are convenience only. This is a shared trust area. A contributor can change fields on their own rows outside the UI, including parent IDs, or create invalid references. Do not use this model for confidential subforums, locked threads or moderation. Isolate different audiences in separate permissioned sites. For enforceable business rules, remove direct write grants and route all mutations through a trusted API that verifies identity, audience, parent and lock state. Never trust a client-supplied author ID.
+Stop inheritance on each store, retain owners, remove broad grants such as the site's default Edit group, and verify nested groups. Use separate board reader and member groups. The site owner performs administration. For custom levels start from Read, add only the listed capabilities and include required SharePoint dependencies. Do not grant members Manage Lists, Override List Behaviors or Delete Items.
 
-## Upgrading from 0.1
+| Store | Reader | Member | Advanced settings |
+| --- | --- | --- | --- |
+| BBForums and BBControls | Read | Read | Owners maintain catalog, pins and solutions |
+| BBTopics, BBPosts, BBReactions | Read | Read, Add and Edit | Read all, create and edit only own items |
+| BBReports | No access | Read and Add only | Read only own items, create and edit own at list level. The member permission level excludes Edit |
+| BBFiles | Read | Read and Add only | No overwrite or delete permission for members |
 
-The package retains the existing solution and web part IDs. Update the package in the test catalog and upgrade the installed app if needed. No list changes are required. Verify existing text containing Markdown punctuation after the update. Confirm counts on a small forum and the partial-data warning with over 200 topics or replies. Check that the summary queries and author cards respect the signed-in user's list access. Device-local read markers store IDs only under the spfxbb.seen prefix with the web URL and SharePoint user ID. Clear site storage to remove them.
+Owners need full control including access to all reports. Validate actual permissions with separate non-owner accounts. The default groups of a new team site may be too broad. Do not grant anyone elevated rights merely to enable a button.
+
+## 3. Deploy or upgrade
+
+1. Build with Node 24, `npm ci` and `npm run build`. Alternatively use the matching 1.0.0 package.
+2. Upload the .sppkg to the test App Catalog. Limit installation to the pilot site, install or upgrade the app there, then add SPFxBB to one modern page. The package retains its original solution and web part IDs. Upgrading from 0.1 or 0.2 requires the new lists and library before activation.
+3. As owner open Manage and add a forum. Alternatively create a BBForums row with Title “Welcome”, BBCategory “Community” and BBText “Introduce yourself”. Publish the pilot page to its test audience.
+4. For rollback remove the web part and restore the prior package or uninstall the pilot app. Lists and files persist. Keep a backup of data and prior packages. No destructive data migration is included.
+
+## 4. Read-only tenant check
+
+Install Chromium with `npx playwright install chromium`. On an interactive machine run each command separately, signing in with the matching account in its fresh browser window. The helper is for standard sharepoint.com SitePages URLs. It does not store a login state or issue test writes.
+
+```sh
+npm run tenant -- https://TENANT.sharepoint.com/sites/bb-test/SitePages/Board.aspx owner
+npm run tenant -- https://TENANT.sharepoint.com/sites/bb-test/SitePages/Board.aspx member
+npm run tenant -- https://TENANT.sharepoint.com/sites/bb-test/SitePages/Board.aspx reader
+```
+
+Inspect the results for missing fields, indexes and unexpected effective permissions. These checks complement the following acceptance cases.
+
+## 5. Acceptance checklist
+
+- Confirm reader access and denial of direct writes to the discussion lists. Verify that readers cannot view reports, even with a direct URL.
+- Use two members to create a topic and reply. Confirm direct edits to the other member's post fail. Confirm neither can change pins, solutions or forum definitions. Open two tabs and verify a stale edit fails without overwriting the first.
+- Submit a report. Confirm the second member cannot read it. Review as owner and verify version history.
+- Upload a test PDF, check the resulting link as a reader, and verify an unrelated account cannot view either the file or the discussion. Confirm library policies block prohibited content independently of the web part.
+- Verify language, keyboard navigation, screen reader behavior, dark and light host themes and navigation on a physical phone.
+- Seed over 5,000 rows including a high-volume parent. Check indexed filters, cursor ordering, throttling and the partial summary indicator. Repeat provisioning on the test site and check that original rows remain intact.
+- Record tenant build, browser, roles and outcomes without secrets. Do not move to production until the tenant owner has assessed these results.

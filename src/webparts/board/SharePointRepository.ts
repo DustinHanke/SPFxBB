@@ -1,3 +1,4 @@
+import { attachmentName, Report, ReportPage } from "./model";
 import {
   Cursor,
   SearchPage,
@@ -289,16 +290,14 @@ export class SharePointRepository implements Repository {
     );
     return {
       partial: rows.value.length > 500,
-      rows: rows.value
-        .slice(0, 500)
-        .map((row) => ({
-          topic: row.BBParentId,
-          id: row.Id,
-          user: row.Author.Id,
-          target: row.Title,
-          value: row.BBText === "-" ? "" : row.BBText || "",
-          version: row["@odata.etag"] || row["odata.etag"] || "",
-        })),
+      rows: rows.value.slice(0, 500).map((row) => ({
+        topic: row.BBParentId,
+        id: row.Id,
+        user: row.Author.Id,
+        target: row.Title,
+        value: row.BBText === "-" ? "" : row.BBText || "",
+        version: row["@odata.etag"] || row["odata.etag"] || "",
+      })),
     };
   }
   public async signal(
@@ -340,5 +339,78 @@ export class SharePointRepository implements Repository {
       BBCategory: clean(category, 80),
       BBText: clean(description, 500),
     });
+  }
+  public async report(
+    topic: number,
+    reply: number,
+    reason: string,
+  ): Promise<void> {
+    await this.request(list("BBReports") + "/items", {
+      Title: "open:" + String(reply ? key(reply) : 0),
+      BBParentId: key(topic),
+      BBText: clean(reason, 500),
+    });
+  }
+  public async reports(before?: number): Promise<ReportPage> {
+    const { value } = await this.request<{ value: Row[] }>(
+      list("BBReports") +
+        "/items?" +
+        fields +
+        (before ? "&$filter=Id lt " + key(before) : "") +
+        "&$orderby=Id desc&$top=21",
+    );
+    return {
+      rows: value.slice(0, 20).map((row) => {
+        const e = entry(row);
+        const id = Number(e.title.split(":")[1]);
+        return {
+          id: e.id,
+          topic: e.parent,
+          reply: Number.isSafeInteger(id) && id > 0 ? id : 0,
+          reason: e.body,
+          author: e.author,
+          created: e.created,
+          version: e.version,
+          closed: e.title.indexOf("closed:") === 0,
+        };
+      }),
+      next: value.length > 20 ? value[19].Id : undefined,
+    };
+  }
+  public async resolve(report: Report): Promise<void> {
+    if (!report.version || report.version === "*") throw new Error("412");
+    await this.request(
+      list("BBReports") + "/items(" + key(report.id) + ")",
+      { Title: "closed:" + report.reply },
+      report.version,
+    );
+  }
+  public async upload(file: File): Promise<string> {
+    const name = await attachmentName(file);
+    const base = this.url.replace(/\/$/, "");
+    const response = await this.client.fetch(
+      base +
+        "/_api/web/lists/getbytitle('BBFiles')/RootFolder/Files/add(url='" +
+        name +
+        "',overwrite=false)",
+      this.config,
+      {
+        method: "POST",
+        headers: {
+          Accept: "application/json;odata.metadata=minimal",
+          "Content-Type": "application/octet-stream",
+        },
+        body: await file.arrayBuffer(),
+      },
+    );
+    if (!response.ok) throw new Error(String(response.status));
+    const result = await response.json();
+    const url = new URL(result.ServerRelativeUrl, base);
+    if (
+      url.origin !== new URL(base).origin ||
+      !url.pathname.endsWith("/" + name)
+    )
+      throw new Error("Unexpected upload response");
+    return url.href.replace(/\(/g, "%28").replace(/\)/g, "%29");
   }
 }

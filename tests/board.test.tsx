@@ -192,3 +192,133 @@ it("retries throttled reads only within the wait budget", async () => {
   expect((await repo.page("topics", 1)).entries).toEqual([]);
   expect(fetch).toHaveBeenCalledTimes(2);
 });
+it("protects the demo moderation queue from non-admins", async () => {
+  await member.report(12, 1, "Outdated");
+  await expect(member.reports()).rejects.toThrow("403");
+  const admin = new MockRepository(false, true);
+  const report = (await admin.reports()).rows[0];
+  await expect(member.resolve(report)).rejects.toThrow("403");
+  await admin.resolve(report);
+  await expect(admin.resolve(report)).rejects.toThrow("412");
+});
+it("search resolves replies for topics outside the current REST window", async () => {
+  const row = {
+    BBParentId: 4,
+    Id: 50,
+    Title: "Reply",
+    BBText: "Need help",
+    Author: { Title: "Mia", Id: 4 },
+  };
+  const response = (value: object[]) => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ value }),
+  });
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(response([]))
+    .mockResolvedValueOnce(response([row]))
+    .mockResolvedValueOnce(
+      response([{ ...row, Id: 4, BBParentId: 2, Title: "Original" }]),
+    );
+  const repo = new SharePointRepository(
+    { fetch } as unknown as SPHttpClient,
+    "https://example.test",
+    {} as Parameters<SPHttpClient["fetch"]>[1],
+  );
+  const result = await repo.scan();
+  expect(result.hits[0].topic.title).toBe("Original");
+  expect(fetch.mock.calls[2][0]).toContain("Id eq 4");
+});
+it("performs the core SharePoint lifecycle with the current web and no supplied author", async () => {
+  const row = {
+    BBParentId: 3,
+    Id: 52,
+    Title: "First",
+    BBText: "Body",
+    Author: { Title: "Mia", Id: 4 },
+    Created: "2026-01-05T00:00:00Z",
+    Modified: "2026-01-05T00:00:00Z",
+    "@odata.etag": '"5"',
+  };
+  const fetch = vi.fn(
+    async (url: string, _config: unknown, init: RequestInit) => {
+      let result: unknown;
+      if (url.includes("currentuser")) result = { Id: 4, Title: "Mia" };
+      else if (url.includes("EffectiveBasePermissions"))
+        result = {
+          EffectiveBasePermissions: {
+            Low: url.includes("BBForums") ? "1" : "7",
+          },
+        };
+      else if (url.includes("BBForums"))
+        result = {
+          value: [
+            { Title: "Test", Id: 3, BBText: "Discussion", BBCategory: "Pilot" },
+          ],
+        };
+      else if (init.method === "POST") result = { Id: 52 };
+      else if (url.includes("/items(52)")) result = row;
+      else result = { value: [row] };
+      return { ok: true, status: 200, json: async () => result };
+    },
+  );
+  const repo = new SharePointRepository(
+    { fetch } as unknown as SPHttpClient,
+    "https://example.test/sites/team",
+    {} as Parameters<SPHttpClient["fetch"]>[1],
+  );
+  const board = await repo.open();
+  expect([board.admin, board.write, board.edit]).toEqual([false, true, true]);
+  const id = await repo.create("topics", board.forums[0].id, "Body", "First");
+  expect(JSON.parse(String(fetch.mock.calls[5][2].body))).toEqual({
+    Title: "First",
+    BBText: "Body",
+    BBParentId: 3,
+  });
+  const topic = await repo.topic(id);
+  await repo.update("topics", topic, "Changed");
+  expect(fetch.mock.calls[7][2].headers).toMatchObject({
+    "IF-MATCH": '"5"',
+    "X-HTTP-Method": "MERGE",
+  });
+  expect(
+    fetch.mock.calls.every(([url]) =>
+      url.startsWith("https://example.test/sites/team/_api/web/"),
+    ),
+  ).toBe(true);
+});
+it("pages a large simulated list using server-side ID cursors", async () => {
+  const fetch = vi.fn(async (url: string) => {
+    const cursor = Number(/Id lt (\d+)/.exec(url)?.[1] || 10001);
+    const max = Number(/\$top=(\d+)/.exec(url)?.[1]);
+    const value = Array.from(
+      { length: Math.min(cursor - 1, max) },
+      (_, offset) => ({
+        Id: cursor - 1 - offset,
+        Author: { Id: 1, Title: "A" },
+      }),
+    );
+    return { ok: true, status: 200, json: async () => ({ value }) };
+  });
+  const repo = new SharePointRepository(
+    { fetch } as unknown as SPHttpClient,
+    "https://example.test",
+    {} as Parameters<SPHttpClient["fetch"]>[1],
+  );
+  let next: number | undefined = undefined;
+  const ids = new Set<number>();
+  for (let i = 0; i < 1000; i++) {
+    const page: import("../src/webparts/board/model").Page = await repo.page(
+      "topics",
+      3,
+      next,
+    );
+    page.entries.forEach((e) => ids.add(e.id));
+    next = page.next;
+    if (!next) break;
+  }
+  expect(ids.size).toBe(10000);
+  expect(next).toBeUndefined();
+  expect(fetch).toHaveBeenCalledTimes(1000);
+});

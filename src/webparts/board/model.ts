@@ -29,6 +29,12 @@ export interface BoardData {
   admin: boolean;
 }
 export interface Repository {
+  report(topic: number, reply: number, reason: string): Promise<void>;
+  reports(before?: number): Promise<ReportPage>;
+  resolve(report: Report): Promise<void>;
+  upload(file: File): Promise<string>;
+  download?(name: string): Promise<Blob>;
+
   scan(cursor?: Cursor): Promise<SearchPage>;
   topics(ids: number[]): Promise<Entry[]>;
   signals(topic: number, control: boolean): Promise<SignalPage>;
@@ -134,4 +140,44 @@ export function latest(rows: Signal[]): Signal[] {
     if ((result.get(key)?.id || 0) < row.id) result.set(key, row);
   });
   return Array.from(result.values()).filter((r) => !!r.value);
+}
+export interface Report {
+  id: number;
+  topic: number;
+  reply: number;
+  reason: string;
+  author: string;
+  created: string;
+  version: string;
+  closed: boolean;
+}
+export interface ReportPage {
+  rows: Report[];
+  next?: number;
+}
+export async function attachmentName(file: File): Promise<string> {
+  const type = file.name.split(".").pop()?.toLowerCase() || "";
+  const signatures: Record<string, number[]> = {
+    pdf: [37, 80, 68, 70, 45],
+    png: [137, 80, 78, 71, 13, 10, 26, 10],
+    jpg: [255, 216, 255],
+    jpeg: [255, 216, 255],
+  };
+  const signature = signatures[type];
+  if (
+    !Array.isArray(signature) ||
+    file.size > 5 * 1024 * 1024 ||
+    file.size < signature.length
+  )
+    throw new Error("Unsupported file");
+  const bytes = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+  if (!signature.every((v, i) => bytes[i] === v))
+    throw new Error("Invalid header");
+  return (
+    Array.from(crypto.getRandomValues(new Uint32Array(4)))
+      .map((n) => ("00000000" + n.toString(16)).slice(-8))
+      .join("") +
+    "." +
+    type
+  );
 }
