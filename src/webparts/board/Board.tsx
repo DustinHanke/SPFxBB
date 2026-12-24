@@ -103,6 +103,16 @@ function View({
     return () => window.removeEventListener("beforeunload", warn);
   }, [draft, !!body, !!title]);
   function message(err: Error): string {
+    if (err.message === "Catalog limit")
+      return t(
+        "The catalog exceeds the limit of 100 forums. Contact the board administrator.",
+        "Der Katalog enthält mehr als 100 Foren. Bitte kontaktiere die Forenverwaltung.",
+      );
+    if (err.message === "Missing ETag")
+      return t(
+        "SharePoint returned no usable version for this post. Copy your draft and reload before editing.",
+        "SharePoint hat keine gültige Version für diesen Beitrag geliefert. Kopiere deinen Entwurf und lade die Seite neu.",
+      );
     if (err.message === "412")
       return t(
         "Another edit was saved. Copy your draft and reload.",

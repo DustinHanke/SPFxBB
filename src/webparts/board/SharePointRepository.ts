@@ -32,7 +32,7 @@ interface Row {
   "@odata.etag"?: string;
   "odata.etag"?: string;
 }
-function entry(r: Row): Entry {
+function entry(r: Row, headerETag = ""): Entry {
   return {
     id: r.Id,
     parent: r.BBParentId,
@@ -42,7 +42,7 @@ function entry(r: Row): Entry {
     owner: r.Author.Id,
     created: r.Created,
     modified: r.Modified,
-    version: r["@odata.etag"] || r["odata.etag"] || "",
+    version: r["@odata.etag"] || r["odata.etag"] || headerETag,
   };
 }
 const fields =
@@ -59,7 +59,19 @@ export class SharePointRepository implements Repository {
   public get scope(): string {
     return this.url;
   }
+  private pendingSnapshot?: Promise<Snapshot>;
+
   public async snapshot(): Promise<Snapshot> {
+    if (this.pendingSnapshot) return this.pendingSnapshot;
+    this.pendingSnapshot = this.loadSnapshot();
+    try {
+      return await this.pendingSnapshot;
+    } finally {
+      this.pendingSnapshot = undefined;
+    }
+  }
+
+  private async loadSnapshot(): Promise<Snapshot> {
     const read = async (
       kind: Kind,
     ): Promise<{ items: Summary[]; partial: boolean }> => {
@@ -106,6 +118,7 @@ export class SharePointRepository implements Repository {
     path: string,
     data?: object,
     version?: string,
+    onRead?: (headers: Headers) => void,
   ): Promise<T> {
     const headers: Record<string, string> = {
       Accept: "application/json;odata.metadata=minimal",
@@ -137,6 +150,7 @@ export class SharePointRepository implements Repository {
         }
       }
       if (!result.ok) throw new Error(String(result.status));
+      onRead?.(result.headers);
       return result.status === 204 ? (undefined as T) : await result.json();
     }
   }
@@ -196,14 +210,18 @@ export class SharePointRepository implements Repository {
     const rows = await this.request<{ value: Row[] }>(
       list(lists[kind]) + "/items?" + query,
     );
-    return pageOf(rows.value.map(entry));
+    return pageOf(rows.value.map((row) => entry(row)));
   }
   public async topic(id: number): Promise<Entry> {
-    return entry(
-      await this.request<Row>(
-        list(lists.topics) + "/items(" + key(id) + ")?" + fields,
-      ),
+    // Only the original single-item response can supply an item ETag via HTTP.
+    let headerETag = "";
+    const row = await this.request<Row>(
+      list(lists.topics) + "/items(" + key(id) + ")?" + fields,
+      undefined,
+      undefined,
+      (headers) => { headerETag = headers?.get("ETag") || ""; },
     );
+    return entry(row, headerETag);
   }
   public async create(
     kind: Kind,
@@ -222,11 +240,12 @@ export class SharePointRepository implements Repository {
     return item.Id;
   }
   public async update(kind: Kind, item: Entry, body: string): Promise<void> {
-    if (!item.version || item.version === "*") throw new Error("412");
+    const version = item.version?.trim();
+    if (!version || version === "*") throw new Error("Missing ETag");
     await this.request(
       list(lists[kind]) + "/items(" + key(item.id) + ")",
       { BBText: clean(body) },
-      item.version,
+      version,
     );
   }
   public async topics(ids: number[]): Promise<Entry[]> {
@@ -242,7 +261,7 @@ export class SharePointRepository implements Repository {
         ")&$top=" +
         chunk,
     );
-    return result.value.map(entry);
+    return result.value.map((row) => entry(row));
   }
   public async scan(cursor?: Cursor): Promise<SearchPage> {
     const read = async (kind: Kind): Promise<Entry[]> => {
@@ -256,7 +275,7 @@ export class SharePointRepository implements Repository {
           "&$orderby=Id desc&$top=" +
           (chunk + 1),
       );
-      return result.value.map(entry);
+      return result.value.map((row) => entry(row));
     };
     const [topics, posts] = await Promise.all([read("topics"), read("posts")]);
     const index = new Map<number, Entry>();
