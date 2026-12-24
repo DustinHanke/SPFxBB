@@ -40,13 +40,13 @@ export function ComposeTools({ctx,append}:{ctx:Context;append:(text:string)=>voi
     <Button type="button" disabled={!signature.trim()} onClick={()=>append("\n\n---\n"+signature.trim())}>{t("Insert signature","Signatur einfügen")}</Button>
    </div>
    {saved&&<Text role="status">{saved}</Text>}
-   <Field label={t("Mention a recent contributor","Aktuellen Autor erwähnen")} hint={t("Plain-text mention, does not send a notification or grant access.","Text-Erwähnung ohne Benachrichtigung oder Zugriffsfreigabe.")}>
+   <Field label={t("Mention a recent contributor","Aktuellen Autor erwähnen")} hint={t("ID mention can be found by a manual inbox scan; no external notification or access grant.","ID-Erwähnung ist beim manuellen Eingangsscan auffindbar; keine externe Benachrichtigung oder Zugriffsfreigabe.")}>
     <Select disabled={!people} value={String(person)} onChange={(_,d)=>choose(Number(d.value))}>
      <option value="0">{t("Select contributor","Autor auswählen")}</option>
      {people?.map(p=><option key={p.id} value={p.id}>{p.name} · #{p.id}</option>)}
     </Select>
    </Field>
-   <Button type="button" disabled={!pick} onClick={()=>{if(pick)append(" @"+pick.name+" ");}}>{t("Insert text mention","Text-Erwähnung einfügen")}</Button>
+   <Button type="button" disabled={!pick} onClick={()=>{if(pick)append(" @"+pick.name+" [member:"+pick.id+"] ");}}>{t("Insert text mention","Text-Erwähnung einfügen")}</Button>
    {failure&&<Text>{t("Contributor list unavailable.","Autorenliste nicht verfügbar.")}</Text>}
   </Card>}
  </div>;

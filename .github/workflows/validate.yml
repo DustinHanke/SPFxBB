@@ -3,6 +3,11 @@ on:
   push:
     branches:
       - feature/history-3.5
+      - feature/community-3.6
+      - feature/moderation-3.7
+      - feature/knowledge-3.8
+      - feature/adoption-3.9
+      - feature/release-4.0
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,7 +30,7 @@ jobs:
       - run: npm run demo
       - uses: actions/upload-artifact@v4
         with:
-          name: SPFxBB-3.5.0
+          name: SPFxBB-3.6.0
           path: |
             sharepoint/solution/spfx-bb.sppkg
             release/SPFxBB-Demo.html

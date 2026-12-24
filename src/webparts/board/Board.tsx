@@ -1,3 +1,5 @@
+import { Explore } from "./Explore";
+import { Inbox } from "./Inbox";
 import { ProfilePage } from "./ProfilePage";
 import type { RankDefinition } from "./PublicProfile";
 import { ModerationHistory } from "./ModerationHistory";
@@ -263,7 +265,7 @@ function View({
             if (active) {
               setSnapshot(undefined);
               if (
-                hash === "#bb/people" ||
+                hash === "#bb/explore" || hash === "#bb/inbox" || hash === "#bb/people" ||
                 hash === "#bb/digest" ||
                 hash === "#bb/knowledge" || hash === "#bb/mine" || hash === "#bb/reputation" || hash === "#bb/profile" || !!profileUser
               )
@@ -526,7 +528,7 @@ function View({
   return (
     <FileSource.Provider value={repo}>
       <div
-        data-spfxbb="3.5"
+        data-spfxbb="3.6"
         data-theme={dark === undefined ? undefined : dark ? "dark" : "light"}
         className={css.board}
         lang={german ? "de" : "en"}
@@ -562,6 +564,8 @@ function View({
                 {t("Following", "Abonnements")}
                 {pending > 0 ? " (" + pending + ")" : ""}
               </Link>
+              <Link href="#bb/explore" aria-current={hash==="#bb/explore"?"page":undefined}><PulseRegular fontSize={18}/>{t("Explore","Entdecken")}</Link>
+              <Link href="#bb/inbox" aria-current={hash==="#bb/inbox"?"page":undefined}><AlertRegular fontSize={18}/>{t("Inbox","Eingang")}</Link>
               <Link
                 href="#bb/people"
                 aria-current={hash === "#bb/people" || hash === "#bb/reputation" ? "page" : undefined}
@@ -647,6 +651,10 @@ function View({
         )}
         {ctx&&(hash==="#bb/profile"||profileUser>0)?(
           snapshot?<ProfilePage ctx={ctx} s={snapshot} user={profileUser||ctx.data.user}/>:!failure&&<p role="status">{t("Loading…","Laden…")}</p>
+        ) : ctx && hash === "#bb/explore" ? (
+          snapshot ? <Explore ctx={ctx} s={snapshot}/> : !failure && <p role="status">{t("Loading…","Laden…")}</p>
+        ) : ctx && hash === "#bb/inbox" ? (
+          snapshot ? <Inbox ctx={ctx} s={snapshot}/> : !failure && <p role="status">{t("Loading…","Laden…")}</p>
         ) : ctx && hash === "#bb/reputation" ? (
           snapshot ? <ReputationToplist ctx={ctx} s={snapshot}/> : !failure && <p role="status">{t("Loading…", "Laden…")}</p>
         ) : ctx && hash === "#bb/mine" ? (

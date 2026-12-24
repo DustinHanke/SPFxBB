@@ -114,21 +114,19 @@ export function People({
 }): React.ReactElement {
   const { t, stamp, repo, data } = ctx;
   const [controls,setControls]=React.useState<SignalPage>();
-  const [order,sort]=React.useState("recent");
+  const [order,sort]=React.useState("recent"),[forum,selectForum]=React.useState(0),[recognition,setRecognition]=React.useState("all");
   React.useEffect(()=>{
     let active=true;void repo.signals(0,true).then(value=>{if(active)setControls(value)}).catch(()=>{if(active)setControls(undefined)});
     return()=>{active=false};
   },[repo,s]);
   const forumIds=new Set(data.forums.map(f=>f.id));
-  const visibleTopics=s.topics.filter(x=>forumIds.has(x.parent));
+  const visibleTopics=s.topics.filter(x=>forumIds.has(x.parent)&&(!forum||x.parent===forum));
   const visibleIds=new Set(visibleTopics.map(x=>x.id));
   const visible={...s,topics:visibleTopics,posts:s.posts.filter(x=>visibleIds.has(x.parent))};
   const badges=contributionBadges(visible,controls);
   const [query, filter] = React.useState(""),
     [limit, more] = React.useState(12);
-  const people = contributors(visible).filter(
-    (a) => a[0].author.toLowerCase().indexOf(query.trim().toLowerCase()) >= 0,
-  );
+  const people = contributors(visible).filter(a => a[0].author.toLowerCase().indexOf(query.trim().toLowerCase()) >= 0 && (recognition==="all" || recognition==="guides" && !!badges.get(a[0].owner)?.guides || recognition==="accepted" && !!controls&&!controls.partial&&!!badges.get(a[0].owner)?.accepted));
   if(order==="accepted"&&controls&&!controls.partial)people.sort((a,b)=>(badges.get(b[0].owner)?.accepted||0)-(badges.get(a[0].owner)?.accepted||0)||b.length-a.length);
   return (
     <section>
@@ -152,6 +150,7 @@ export function People({
           <option value="accepted" disabled={!controls||controls.partial}>{t("Most observed accepted answers","Meiste erfasste Lösungen")}</option>
         </Select>
       </Field>
+      <div className={css.filters}><Field label={t("Contribution forum","Beitragsforum")}><Select value={String(forum)} onChange={(_,d)=>{selectForum(Number(d.value));more(12);}}><option value="0">{t("All forums","Alle Foren")}</option>{data.forums.map(f=><option key={f.id} value={f.id}>{f.title}</option>)}</Select></Field><Field label={t("Recognition filter","Anerkennungsfilter")}><Select value={recognition} onChange={(_,d)=>{setRecognition(d.value);more(12);}}><option value="all">{t("All contributors","Alle Autoren")}</option><option value="guides">{t("Guide authors","Anleitungsautoren")}</option><option value="accepted" disabled={!controls||controls.partial}>{t("Accepted-answer contributors","Autoren akzeptierter Lösungen")}</option></Select></Field></div>
       <Field label={t("Find a person", "Person suchen")}>
         <Input
           value={query}
