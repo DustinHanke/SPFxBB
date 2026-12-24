@@ -48,7 +48,7 @@ export function Diagnostics({
   }, [repo, n, german]);
   return (
     <div
-      data-spfxbb="3.9"
+      data-spfxbb="4.0"
       className={css.board}
       data-theme={dark === undefined ? undefined : dark ? "dark" : "light"}
       lang={german ? "de" : "en"}

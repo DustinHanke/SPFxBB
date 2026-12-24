@@ -1,4 +1,4 @@
-# First independent Core install (3.9)
+# First independent Core install (4.0)
 
 **Prerequisites:** approved isolated SharePoint Online test site, authorized app catalog access, owner, two members, reader and unrelated account. Synthetic content only. Use the exact version-matched package and repo source. No work tenant or production run is implied. Record package hash and operator, start/end time, points needing help.
 

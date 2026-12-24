@@ -1,10 +1,12 @@
 # SPFxBB
 
-Classic discussion forums for SharePoint Online. **3.9.0 · shared-audience Core edition**
+Classic discussion forums for SharePoint Online. **4.0.0 · Core release candidate (tenant validation pending)**
 
 Use a modern SharePoint page to host persistent discussions. Each forum groups related topics, replies and accepted answers. The web part uses the current user's SharePoint connection. No separate registration, hosted API, Graph permissions or external database is required for this edition.
 
-![SPFxBB showing activity and last posts by forum](docs/board.png)
+![SPFxBB 4.0 standalone demo showing activity and last posts by forum](docs/board-4.0.png)
+
+[View the 4.0 reputation toplist screenshot](docs/reputation-4.0.png). Both screenshots use fictional demo data.
 
 **Upgrading from 1.0?** Read the [upgrade and rollback guide](docs/UPGRADE.md). Owners can inspect the schema at `#bb/diagnostics` even if a list is missing. Open **History** on any post to compare revisions. The demo simulates these features and uses direct search.
 
@@ -55,6 +57,10 @@ Source-bound draft, review, publication and withdrawal with owner and due date, 
 ## 3.9 Adoption
 
 Time-window recognition, privacy-conscious structural diagnostics export and updated [pilot quick-start](docs/PILOT-QUICKSTART.md). [Details](docs/ADOPTION-3.9.md).
+
+## 4.0 Core release candidate
+
+[Release notes](RELEASE_NOTES.md) · [Pilot quick-start](docs/PILOT-QUICKSTART.md) · [Release gates](docs/RELEASE-GATE-4.0.md). The package is a candidate until live tenant acceptance.
 
 ## Try a conversation
 
@@ -116,4 +122,4 @@ Markdown is rendered with a restricted set of elements. The renderer never injec
 
 Local coverage includes repository contracts, simulated paging over 10,000 topics, browser workflows, upload byte comparison and automated accessibility scans. Live SharePoint provisioning, authorization, file uploads, thresholds, accessibility with assistive technology and tenant rollout are pending. Run the tenant checks before using real content.
 
-Next priorities are tenant acceptance, durable activity summaries and a trusted write service for advanced moderation. No public distribution license has been selected.
+Next priority is independent live tenant acceptance, not another feature count. A trusted write service for advanced moderation is not shipped. No public distribution license has been selected.

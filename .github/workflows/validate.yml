@@ -28,10 +28,14 @@ jobs:
       - run: npm run e2e -- --workers=2
       - run: npm run build
       - run: npm run demo
+      - run: python3 scripts/verify-release.py
       - uses: actions/upload-artifact@v4
         with:
-          name: SPFxBB-3.9.0
+          name: SPFxBB-4.0.0
           path: |
             sharepoint/solution/spfx-bb.sppkg
             release/SPFxBB-Demo.html
+            release/release-manifest.json
+            RELEASE_NOTES.md
+            docs/PILOT-QUICKSTART.md
           if-no-files-found: error
