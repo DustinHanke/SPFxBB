@@ -1,14 +1,20 @@
-# SPFxBB 2.0.0 pilot setup
+# SPFxBB 3.9.0 pilot setup
 
-Start in a dedicated, owner-only SharePoint Online test web. Use non-sensitive data. All board instances in a web share the same lists. Keep the web private until permissions have been verified.
+Start in a dedicated, owner-only SharePoint Online test web. The tenant administrator must approve the catalog and scope. No tenant deployment has yet been validated. Use non-sensitive data. All board instances in a web share the same lists. Keep the web private until permissions have been verified.
+
+## Before starting
+
+Use the exact matching package and source commit. A successful GitHub build and standalone demo are not tenant acceptance. Obtain the approved sandbox owner, two independent members, a reader, and an unrelated identity. Start with Core only; optional personal-state and public-profile lists are separate and must be provisioned only after Core passes. See [pilot quick-start](docs/PILOT-QUICKSTART.md).
 
 ## 1. Provision storage
 
-Review the [1.0 upgrade instructions](docs/UPGRADE.md) first. Run the command with `-WhatIf` to preview changes. Keep the schema matrix in the repository at its original path.
+Review [the upgrade instructions](docs/UPGRADE.md) if using an existing site. Run the command with `-WhatIf` to preview changes. Keep the schema matrix in the repository at its original path.
 
 Use PowerShell 7 with PnP.PowerShell and your approved interactive Entra application as a test site owner. Run from the repository root.
 
 ```powershell
+./scripts/Initialize-Board.ps1 -Ensure -SiteUrl https://TENANT.sharepoint.com/sites/bb-test -ClientId YOUR-APP-GUID -WhatIf
+# Review the preview before applying
 ./scripts/Initialize-Board.ps1 -Ensure -SiteUrl https://TENANT.sharepoint.com/sites/bb-test -ClientId YOUR-APP-GUID
 ```
 
@@ -22,8 +28,8 @@ All six generic lists use required Title and BBText (multiple lines, plain text,
 | BBTopics | Parent is a forum ID. Title and opening message share a row |
 | BBPosts | Parent is a topic ID. Title is Reply |
 | BBReactions | Parent is a topic ID. Title identifies the topic or reply target. BBText stores the reaction or a dash for removal |
-| BBControls | Parent is a topic ID. Title is pin or answer. BBText is a flag or accepted reply ID. Zero clears it |
-| BBReports | Parent is a topic ID. Title holds status and reply ID, zero for the opening post. BBText holds the reason |
+| BBControls | Parent is a topic ID. Title identifies an owner control (pin, answer, review, archive, discussion, publication, etc.). BBText stores the versioned control value. See version notes; do not directly edit controls. |
+| BBReports | Parent is a topic ID. Title holds status, reply ID, and optional disposition, zero for the opening post. BBText holds the reason |
 | BBFiles | Document library with the same audience as the conversations. Generated file names avoid overwriting existing files |
 
 SharePoint supplies author, dates and IDs. Numeric references are not cascaded. Avoid deleting parents. Apply your retention policy to list versions, reports, quoted text and uploaded files, including unlinked files.
@@ -43,8 +49,8 @@ Owners need full control including access to all reports. Validate actual permis
 
 ## 3. Deploy or upgrade
 
-1. Build with Node 24, `npm ci` and `npm run build`. Alternatively use the matching 2.0.0 package.
-2. Upload the .sppkg to the test App Catalog. Limit installation to the pilot site, install or upgrade the app there, then add SPFxBB to one modern page. The package retains its original solution and web part IDs. Upgrading from 0.1 or 0.2 requires the new lists and library before activation.
+1. Build with Node 24, `npm ci` and `npm run build`. Alternatively use the matching 3.9.0 package.
+2. Upload the matching .sppkg to the authorized test App Catalog. Limit installation to the pilot site, install or upgrade the app there, then add SPFxBB to one modern page. The package retains its original solution and web part IDs. Upgrading from 0.1 or 0.2 requires the new lists and library before activation.
 3. As owner open Manage and add a forum. Alternatively create a BBForums row with Title “Welcome”, BBCategory “Community” and BBText “Introduce yourself”. Publish the pilot page to its test audience.
 4. For rollback remove the web part and restore the prior package or uninstall the pilot app. Lists and files persist. Keep a backup of data and prior packages. No destructive data migration is included.
 

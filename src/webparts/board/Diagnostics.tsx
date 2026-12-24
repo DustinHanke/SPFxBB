@@ -1,3 +1,5 @@
+import {installReport,releaseVersion} from "./InstallReport";
+import {download} from "./Digest";
 import { ChatMultipleFilled } from "@fluentui/react-icons";
 import {
   Button,
@@ -46,7 +48,7 @@ export function Diagnostics({
   }, [repo, n, german]);
   return (
     <div
-      data-spfxbb="3.8"
+      data-spfxbb="3.9"
       className={css.board}
       data-theme={dark === undefined ? undefined : dark ? "dark" : "light"}
       lang={german ? "de" : "en"}
@@ -58,7 +60,7 @@ export function Diagnostics({
         {demo}
       </header>
       <Title2 as="h2" block>
-        {t("Board diagnostics", "Forendiagnose")}
+        {t("Board diagnostics", "Forendiagnose")} · {releaseVersion}
       </Title2>
       {error ? (
         <MessageBar role="alert" intent="error">
@@ -76,6 +78,8 @@ export function Diagnostics({
               "Core-Modus. Themensperren werden nicht durchgesetzt.",
             )}
           </p>
+          <Button onClick={()=>download(JSON.stringify(installReport(report,demo?"demo":"sharepoint"),null,2),"SPFxBB-install-diagnostics-"+releaseVersion+".json")}>{t("Export installation diagnostics","Installationsdiagnose exportieren")}</Button>
+          <small>{t("Structural report only. Review before sharing. A successful schema check is not a permission or rollout guarantee.","Nur Strukturbericht. Vor Weitergabe prüfen. Erfolgreicher Schematest ist keine Berechtigungs- oder Rolloutgarantie.")}</small>
           <Subtitle2 as="h3" block>
             Schema{" "}
             {report.version === "unknown"

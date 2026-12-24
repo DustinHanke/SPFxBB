@@ -18,6 +18,8 @@ export interface ReputationResult {
   extended?:boolean;
   counts?:{topics:number;replies:number;controls:number;reactions:number};
 }
+export function recognitionTime(row:Signal):number {return Date.parse(row.modified||row.created||"");}
+export function recognizedSince(row:Signal,since?:number):boolean{return since===undefined||Number.isFinite(recognitionTime(row))&&recognitionTime(row)>=since;}
 export const weights={helpful:1,reaction:1,accepted:3} as const;
 const articleLimit=20;
 export function visibleSnapshot(s:Snapshot,forumIds:number[]):Snapshot{
@@ -36,7 +38,7 @@ function newest(rows:Signal[],keyOf:(row:Signal)=>string|undefined):Signal[]{
 }
 // Calculate derived points from validated currently visible source targets.
 export function scoreReputation(
- s:Snapshot,controls:SignalPage,reactions:SignalPage,articles:VerifiedArticle[],
+ s:Snapshot,controls:SignalPage,reactions:SignalPage,articles:VerifiedArticle[],since?:number,
 ):Score[]{
  const topics=new Map(s.topics.map(x=>[x.id,x]));
  const posts=new Map(s.posts.filter(x=>topics.has(x.parent)).map(x=>[x.id,x]));
@@ -54,6 +56,7 @@ export function scoreReputation(
  }
  const answerRows=newest(controls.rows,row=>row.target==="answer"&&topics.has(row.topic)?String(row.topic):undefined);
  for(const mark of answerRows){
+  if(!recognizedSince(mark,since))continue;
   const topic=topics.get(mark.topic),reply=posts.get(Number(mark.value));
   if(!topic||!reply||!(/^[1-9]\d*$/.test(mark.value))||reply.parent!==topic.id||reply.owner===topic.owner||reply.owner===mark.user)continue;
   const row=score(reply.owner);if(row)row.accepted++;
@@ -71,6 +74,7 @@ export function scoreReputation(
  }
  const activeVotes=newest(reactions.rows,row=>ownerOf(row)?row.topic+":"+row.target+":"+row.user:undefined);
  for(const vote of activeVotes){
+  if(!recognizedSince(vote,since))continue;
   const recipient=ownerOf(vote);
   if(!recipient||recipient.owner===vote.user)continue;
   const row=score(recipient.owner);if(!row)continue;
@@ -81,16 +85,16 @@ export function scoreReputation(
 }
 
 export async function buildReputation(
- repo:Repository,s:Snapshot,forumIds:number[],maxArticles=articleLimit,
+ repo:Repository,s:Snapshot,forumIds:number[],maxArticles=articleLimit,since?:number,
 ):Promise<ReputationResult>{
  const [controls,reactions]=await Promise.all([repo.signals(0,true),repo.signals(0,false)]);
- return reputationFromWindow(repo,{snapshot:s,controls,reactions},forumIds,maxArticles,false);
+ return reputationFromWindow(repo,{snapshot:s,controls,reactions},forumIds,maxArticles,false,undefined,since);
 }
-export async function buildExtendedReputation(repo:Repository,forumIds:number[],signal?:AbortSignal):Promise<ReputationResult>{
+export async function buildExtendedReputation(repo:Repository,forumIds:number[],signal?:AbortSignal,since?:number):Promise<ReputationResult>{
  const history=await repo.historyWindow(signal,true);
- return reputationFromWindow(repo,history,forumIds,historyLimits.articles,true,signal);
+ return reputationFromWindow(repo,history,forumIds,historyLimits.articles,true,signal,since);
 }
-async function reputationFromWindow(repo:Repository,window:HistoryWindow,forumIds:number[],maxArticles:number,extended:boolean,signal?:AbortSignal):Promise<ReputationResult>{
+async function reputationFromWindow(repo:Repository,window:HistoryWindow,forumIds:number[],maxArticles:number,extended:boolean,signal?:AbortSignal,since?:number):Promise<ReputationResult>{
  stopIfCancelled(signal);
  const {snapshot:s,controls,reactions}=window;
  const visible=visibleSnapshot(s,forumIds),topics=new Map(visible.topics.map(x=>[x.id,x]));
@@ -98,7 +102,7 @@ async function reputationFromWindow(repo:Repository,window:HistoryWindow,forumId
  // targets may be observed here but will be ignored after fingerprint comparison.
  const active=newest(reactions.rows,row=>/^helpful:[1-9]\d*:[a-f0-9]{64}$/.test(row.target)&&
     row.target.split(":")[1]===String(row.topic)&&topics.has(row.topic)?row.target+":"+row.user:undefined)
-    .filter(row=>row.value==="yes").sort((a,b)=>b.id-a.id);
+    .filter(row=>row.value==="yes"&&recognizedSince(row,since)).sort((a,b)=>b.id-a.id);
  const candidates=Array.from(new Set(active.map(row=>row.topic)));
  const cap=Math.min(extended?historyLimits.articles:articleLimit,Math.max(0,Number.isInteger(maxArticles)?maxArticles:articleLimit));
  const verified:VerifiedArticle[]=[];
@@ -119,7 +123,8 @@ async function reputationFromWindow(repo:Repository,window:HistoryWindow,forumId
   stopIfCancelled(signal);
   for(const entry of batch)if(entry)verified.push(entry);else skipped++;
  }
- return {scores:scoreReputation(visible,controls,reactions,verified),partial:visible.partial||controls.partial||reactions.partial||skipped>0,verifiedArticles:verified.length,skippedArticles:skipped,extended,counts:{topics:visible.topics.length,replies:visible.posts.length,controls:controls.rows.length,reactions:reactions.rows.length}};
+ const missingDates=since!==undefined&&(controls.rows.some(r=>r.target==="answer"&&!Number.isFinite(recognitionTime(r)))||reactions.rows.some(r=>!Number.isFinite(recognitionTime(r))));
+ return {scores:scoreReputation(visible,controls,reactions,verified,since),partial:visible.partial||controls.partial||reactions.partial||skipped>0||missingDates,verifiedArticles:verified.length,skippedArticles:skipped,extended,counts:{topics:visible.topics.length,replies:visible.posts.length,controls:controls.rows.length,reactions:reactions.rows.length}};
 }
 export function rankScores(scores:Score[],mode:"points"|"helpful"="points"){
  const value=(s:Score)=>mode==="helpful"?s.helpful+s.reactions:s.points;

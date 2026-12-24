@@ -33,7 +33,8 @@ export function Inbox({ctx,s}:{ctx:Context;s:Snapshot}):React.ReactElement{
  const items=rows.filter(x=>filter==="all"||filter==="unread"&&seen.indexOf(x.key)<0||filter==="mention"&&x.reasons.indexOf("mention")>=0);
  function mark(keys:string[]):void{const next=Array.from(new Set(keys.concat(seen))).slice(0,400);try{localStorage.setItem(stateKey(ctx),JSON.stringify(next));setSeen(next);fail(false);}catch{fail(true);}}
  async function check():Promise<void>{wait(true);setNote("");setScan([]);try{
-  const topics=visible.slice(0,40),replies=s.posts.filter(x=>ids.has(x.parent)).slice(0,40);
+  const latest=(a:Summary,b:Summary)=>b.created.localeCompare(a.created)||b.id-a.id;
+  const topics=visible.slice().sort(latest).slice(0,40),replies=s.posts.filter(x=>ids.has(x.parent)).sort(latest).slice(0,40);
   const [a,b]=await Promise.all([repo.topics(topics.map(x=>x.id)),repo.posts(replies.map(x=>x.id))]);
   // Topic and reply IDs have separate namespaces. Tag the returned rows with the matching summary;
   // the actual parent and author are checked before any candidate is shown.

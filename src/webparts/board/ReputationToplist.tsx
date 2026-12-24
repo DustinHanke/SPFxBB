@@ -12,14 +12,15 @@ export function ReputationToplist({ctx,s}:{ctx:Context;s:Snapshot}):React.ReactE
  const {repo,data,t}=ctx;
  const [result,set]=React.useState<ReputationResult>(),[error,fail]=React.useState(""),[tick,refresh]=React.useState(0);
  const [extended,setExtended]=React.useState(false),[scanning,scan]=React.useState(false);
- const [mode,choose]=React.useState<"points"|"helpful">("points"),[limit,more]=React.useState(20);
+ const [mode,choose]=React.useState<"points"|"helpful">("points"),[limit,more]=React.useState(20),[days,period]=React.useState(0);
  const forumIds=data.forums.map(f=>f.id),catalog=forumIds.join(",");
  React.useEffect(()=>{
   let active=true;const controller=new AbortController();set(undefined);fail("");scan(extended);
-  const task=extended?buildExtendedReputation(repo,forumIds,controller.signal):buildReputation(repo,s,forumIds);
+  const since=days?Date.now()-days*86400000:undefined;
+  const task=extended?buildExtendedReputation(repo,forumIds,controller.signal,since):buildReputation(repo,s,forumIds,20,since);
   void task.then(value=>{if(active){set(value);scan(false);}}).catch(e=>{if(active){fail(explain(e as Error,t));scan(false);}});
   return()=>{active=false;controller.abort();};
- },[repo,s,catalog,tick,extended]);
+ },[repo,s,catalog,tick,extended,days]);
  const rows=rankScores(result?.scores||[],mode),me=rows.find(row=>row.user===data.user);
  return <section aria-label={t("Contributor reputation","Autoren-Reputation")}>
   <Title2 as="h2" block>{t("Reputation toplist","Reputations-Topliste")}</Title2>
@@ -30,6 +31,8 @@ export function ReputationToplist({ctx,s}:{ctx:Context;s:Snapshot}):React.ReactE
   </div>
   <p>{t("Recognize helpful community contributions. +1 for each current helpful article vote or thoughtful/thanks post reaction received; +3 for an accepted answer. Your own votes and answers you accepted for yourself do not count; likes and withdrawn votes earn zero.","Hilfreiche Community-Beiträge anerkennen. +1 für jede aktuelle hilfreiche Artikelbewertung oder erhaltene Hilfreich-/Danke-Reaktion; +3 für eine akzeptierte Lösung. Eigene Stimmen und selbst angenommene Antworten zählen nicht; Likes und zurückgezogene Stimmen ergeben null Punkte.")}</p>
   <Text size={200}>{t("Calculated on demand from existing visible source records, not an editable points balance or an employee performance score. Article votes credit the accepted-answer author, or the guide author when no answer is selected.","Bei Bedarf aus sichtbaren Originaleinträgen berechnet, kein editierbares Punktekonto oder Mitarbeiterleistungswert. Artikelbewertungen zählen für den Lösungsautor, sonst für den Anleitungsautor.")}</Text>
+  <Field label={t("Recognition period","Anerkennungszeitraum")}><Select value={String(days)} onChange={(_,d)=>{period(Number(d.value));more(20);}}><option value="0">{t("Entire observed window","Gesamter erfasster Ausschnitt")}</option><option value="30">{t("Last 30 days","Letzte 30 Tage")}</option><option value="90">{t("Last 90 days","Letzte 90 Tage")}</option></Select></Field>
+  {days>0&&<Text size={200}>{t("Only currently active recognition with a source-record modification or creation date in this interval; missing dates are excluded. Not a historical score ledger.","Nur aktuell aktive Anerkennung mit Änderungs- oder Erstellungsdatum im Zeitraum; fehlende Daten ausgeschlossen. Kein historisches Punktekonto.")}</Text>}
   <Field label={t("Sort toplist by","Topliste sortieren nach")}>
    <Select value={mode} onChange={(_,choice)=>{choose(choice.value==="helpful"?"helpful":"points");more(20);}}>
     <option value="points">{t("Reputation points","Reputationspunkte")}</option>

@@ -1,4 +1,10 @@
-# Upgrading SPFxBB Core from 1.0 to 1.1
+# Upgrading SPFxBB Core to 3.9
+
+## 3.x → 3.9 pilot path
+
+The solution and web part IDs are unchanged. Core needs the same seven stores and existing schema (1.1 recommended; package version is distinct). Optional BBPersonal and BBProfiles are independent; no new dependencies are required for inbox, report triage, publication controls, or period rankings. Back up the current package, list data, permissions, versions and files before changes. In a separate synthetic test web, record a known topic, reply, file and expected role denials; run the provisioner with WhatIf, verify no unintended changes, and use the authorized test app catalog to upgrade. Check the same topic and attachment URLs, existing control/reaction records, role boundaries and creation/retry. For rollback, remove the web part and restore the prior approved package using the tenant procedure; don't delete lists or controls. Older versions ignore new control types; they may not interpret all report dispositions. Rehearse rollback and restore data if required; no destructive migration is included. Do not equate app reinstall with data restore. Actual tenant upgrade and rollback remain unverified.
+
+## Historical 1.0 → 1.1 path
 
 Use a private pilot site and a separate test account for each role. Back up the current solution, list data, permissions and files. Retain the original web, list IDs, item IDs and library paths. The package keeps the solution and component IDs.
 

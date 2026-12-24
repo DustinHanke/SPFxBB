@@ -1,6 +1,6 @@
 # SPFxBB
 
-Classic discussion forums for SharePoint Online. **3.8.0 · shared-audience Core edition**
+Classic discussion forums for SharePoint Online. **3.9.0 · shared-audience Core edition**
 
 Use a modern SharePoint page to host persistent discussions. Each forum groups related topics, replies and accepted answers. The web part uses the current user's SharePoint connection. No separate registration, hosted API, Graph permissions or external database is required for this edition.
 
@@ -51,6 +51,10 @@ Report disposition, reopen, bulk review, advisory discussion status and canonica
 ## 3.8 Knowledge lifecycle
 
 Source-bound draft, review, publication and withdrawal with owner and due date, and an independently checked collection. [Details](docs/PUBLICATION-3.8.md).
+
+## 3.9 Adoption
+
+Time-window recognition, privacy-conscious structural diagnostics export and updated [pilot quick-start](docs/PILOT-QUICKSTART.md). [Details](docs/ADOPTION-3.9.md).
 
 ## Try a conversation
 
