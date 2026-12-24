@@ -214,10 +214,15 @@ export class SharePointRepository implements Repository {
       (desc ? "desc" : "asc") +
       "&$top=" +
       (size + 1);
-    const rows = await this.request<{ value: Row[] }>(
+    const rows = await this.request<{ value: Row[]; "@odata.nextLink"?: string; "odata.nextLink"?: string }>(
       list(lists[kind]) + "/items?" + query,
     );
-    return pageOf(rows.value.map((row) => entry(row)));
+    const result=pageOf(rows.value.map(row=>entry(row)));
+    if(!result.next&&(rows["@odata.nextLink"]||rows["odata.nextLink"])){
+      if(!result.entries.length)throw Error("Invalid page");
+      result.next=result.entries[result.entries.length-1].id;
+    }
+    return result;
   }
   public async topic(id: number): Promise<Entry> {
     // Only the original single-item response can supply an item ETag via HTTP.
@@ -318,6 +323,16 @@ export class SharePointRepository implements Repository {
       { BBText: clean(body) },
       version,
     );
+  }
+  public async moveTopic(item: Entry, destination: number): Promise<void> {
+    const version=item.version?.trim();
+    if(!version||version==="*") throw Error("Missing ETag");
+    key(item.id);key(destination);
+    if(destination===item.parent) return;
+    const board=await this.open();
+    if(!board.admin)throw Error("403");
+    if(!board.forums.some(f=>f.id===destination)||!board.forums.some(f=>f.id===item.parent))throw Error("404");
+    await this.request(list(lists.topics)+"/items("+key(item.id)+")",{BBParentId:destination},version);
   }
   public async posts(ids: number[]): Promise<Entry[]> {
     return this.byIds("posts", ids);

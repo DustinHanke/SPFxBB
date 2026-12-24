@@ -1,3 +1,7 @@
+import { ComposeTools } from "./ComposeTools";
+import { ChoiceEditor, ChoicePoll, parseChoiceText, pollOptions, pollBody, encodePoll } from "./ChoicePoll";
+import { draftStorageKey, readDeviceDraft, writeDeviceDraft, clearDeviceDraft } from "./DeviceDrafts";
+import { Announcements, MoveTopic } from "./Moderation";
 import { ForumManager } from "./ForumManager";
 import { MyActivity } from "./MyActivity";
 import { ThreadBrief } from "./ThreadBrief";
@@ -26,6 +30,7 @@ import {
 } from "@fluentui/react-icons";
 import {
   SearchBox,
+  Checkbox,
   Theme,
   FluentProvider,
   webLightTheme,
@@ -181,6 +186,9 @@ function View({
   }, [draft, repo]);
   const [body, text] = useState("");
   const [title, name] = useState("");
+  const [choiceText,chooseOptions]=useState("");
+  const customChoices=parseChoiceText(choiceText);
+  const pollDraft=!!draft&&draft.kind==="topics"&&prefix(draft.item?.title||title)==="[Poll] ";
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [profile, setProfile] = useState<string>();
   const [, bump] = useState(0);
@@ -210,7 +218,11 @@ function View({
       const data = await repo.open();
       if (f && !data.forums.some((x) => x.id === f)) throw new Error("404");
       const topic = id ? await repo.topic(id) : undefined;
-      if (topic && topic.parent !== f) throw new Error("404");
+      if (topic && topic.parent !== f) {
+        if(!data.forums.some(x=>x.id===topic.parent))throw Error("404");
+        if(active)location.hash=link(topic.parent,id,after);
+        return;
+      }
       const page = f
         ? await repo.page(id ? "posts" : "topics", id || f, after)
         : { entries: [] };
@@ -254,27 +266,34 @@ function View({
     fail("");
     reload((v) => v + 1);
   }
-  const draftKey = repo.scope + ":" + f + ":" + id;
+  const draftKey = draftStorageKey(repo.scope,screen?.data.user||0,f,id)||"";
+  const [persistDraft,keepDraft]=useState(false);
+  const [draftStorageFailed,storageFail]=useState(false);
+  const deviceDraft=draftKey && screen?.data.write ? readDeviceDraft(draftKey) : undefined;
   useEffect(() => {
-    if (draft && !draft.item) {
+    if (draft && !draft.item && draftKey) {
       const old = drafts.get(draftKey);
-      if (body || title)
-        drafts.set(draftKey, {
-          body,
-          title,
-          requestId:
-            old?.body === body && old.title === title
-              ? old.requestId
-              : undefined,
-        });
-      else drafts.delete(draftKey);
+      if (body || title) {
+        const value={body,title,requestId:old?.body===body&&old.title===title?old.requestId:undefined};
+        drafts.set(draftKey,value);
+        if(persistDraft)storageFail(!writeDeviceDraft(draftKey,value));
+        else if(deviceDraft)storageFail(!clearDeviceDraft(draftKey));
+      } else {
+        drafts.delete(draftKey);
+        if(persistDraft)storageFail(!clearDeviceDraft(draftKey));
+      }
     }
-  }, [draft, drafts, draftKey, body, title]);
+  }, [draft, drafts, draftKey, body, title, persistDraft]);
   function compose(kind: Kind, item?: Entry): void {
     setMode(undefined);
     setDraft({ kind, item });
-    const previous = !item ? drafts.get(draftKey) : undefined;
-    text(item?.body || previous?.body || "");
+    const saved=!item&&draftKey?readDeviceDraft(draftKey):undefined;
+    const previous = !item ? drafts.get(draftKey) || saved : undefined;
+    if(previous&&draftKey)drafts.set(draftKey,previous);
+    keepDraft(!!saved);storageFail(false);
+    const initial=item?.body||previous?.body||"";
+    chooseOptions(pollOptions(initial)?.join("\n")||"");
+    text(initial);
     name(previous?.title || "");
     fail("");
   }
@@ -285,6 +304,7 @@ function View({
       saving ||
       uploading ||
       locked.current ||
+      (pollDraft && (!!choiceText.trim()&&!customChoices || !pollBody(body).trim())) ||
       (!draft.item &&
         !id &&
         (!topicName(title).trim() || title.length > 180)) ||
@@ -295,8 +315,9 @@ function View({
     save(true);
     fail("");
     try {
+      const submittedBody=pollDraft?encodePoll(body,customChoices):body;
       if (draft.item) {
-        await repo.update(draft.kind, draft.item, body);
+        await repo.update(draft.kind, draft.item, submittedBody);
         setDraft(undefined);
         refresh();
       } else {
@@ -304,21 +325,19 @@ function View({
         const requestId =
           (old?.body === body && old.title === title && old.requestId) ||
           crypto.randomUUID();
-        drafts.set(draftKey, {
-          body,
-          title,
-          requestId:
-            mode === "enabled" || old?.requestId ? requestId : undefined,
-        });
+        const saved={body,title,requestId:mode==="enabled"||old?.requestId?requestId:undefined};
+        drafts.set(draftKey,saved);
+        if(persistDraft&&draftKey)storageFail(!writeDeviceDraft(draftKey,saved));
         const created = await repo.create(
           draft.kind,
           id || f,
-          body,
+          submittedBody,
           title,
           requestId,
           mode === "enabled" || !!old?.requestId,
         );
         drafts.delete(draftKey);
+        if(draftKey)clearDeviceDraft(draftKey);
         const target = id
           ? link(
               f,
@@ -380,14 +399,15 @@ function View({
     </React.Fragment>;
   }
   function quote(item: Entry): void {
-    compose("posts");
+    const old=draft?.kind==="posts"&&!draft.item?body:drafts.get(draftKey)?.body||"";
+    if(!draft)compose("posts");
     const excerpt = item.body
       .slice(0, 1200)
       .split("\n")
       .map((line) => "> " + line)
       .join("\n");
     text(
-      (drafts.get(draftKey)?.body ? drafts.get(draftKey)!.body + "\n\n" : "") +
+      (old ? old + "\n\n" : "") +
         "> **" +
         item.author +
         "**\n>\n" +
@@ -425,7 +445,7 @@ function View({
                 ? t("· edited", "· bearbeitet")
                 : ""}
             </time>
-            {data?.write && !draft && (
+            {data?.write && (!draft || (draft.kind==="posts"&&!draft.item)) && !saving && !uploading && (
               <Button
                 appearance="subtle"
                 icon={<TextQuoteRegular />}
@@ -457,7 +477,7 @@ function View({
               {t("Accepted answer", "Akzeptierte Lösung")}
             </Badge>
           )}
-          <Message body={item.body} />
+          <Message body={kind==="topics"&&prefix(item.title)==="[Poll] "?pollBody(item.body):item.body} />
           <div className={css.postActions}>
             <PostHistory
               key={item.version}
@@ -485,7 +505,7 @@ function View({
   return (
     <FileSource.Provider value={repo}>
       <div
-        data-spfxbb="3.0"
+        data-spfxbb="3.1"
         data-theme={dark === undefined ? undefined : dark ? "dark" : "light"}
         className={css.board}
         lang={german ? "de" : "en"}
@@ -688,6 +708,8 @@ function View({
                     <Toggle kind="watch" ctx={ctx} id={id} changed={changed} />
                     {topic && <Share topic={topic} t={t} demo={!!demo} />}
                     {community.pin}
+                    {community.announce}
+                    {topic && !draft && <MoveTopic ctx={ctx} topic={topic} />}
                     {community.answer > 0 && (
                       <Link href={link(f, id, community.answer - 1)}>
                         {t("View solution", "Zur Lösung")}
@@ -695,7 +717,7 @@ function View({
                     )}
                   </div>
                   {topic && !draft && <ThreadBrief ctx={ctx} topic={topic} />}
-                  {topic && prefix(topic.title) === "[Poll] " && community.poll}
+                  {topic && prefix(topic.title) === "[Poll] " && (pollOptions(topic.body) ? <ChoicePoll ctx={ctx} topic={topic} options={pollOptions(topic.body)!}/> : community.poll)}
                   {community.notice}
                 </>
               )}
@@ -712,6 +734,7 @@ function View({
                   </MessageBarBody>
                 </MessageBar>
               )}
+              {!f && ctx && <Announcements ctx={ctx} />}
               {!f && categories.map(node => (
                 <Card appearance="outline" className={css.group} key={node.path}>
                   {category(node, 0)}
@@ -720,7 +743,7 @@ function View({
               {!f && !matches.length && (
                 <p>{t("No matching forums.", "Keine passenden Foren.")}</p>
               )}
-              {!draft && !!f && drafts.has(draftKey) && data?.write && (
+              {!draft && !!f && (drafts.has(draftKey)||deviceDraft) && data?.write && (
                 <Button onClick={() => compose(id ? "posts" : "topics")}>
                   {t("Resume draft", "Entwurf fortsetzen")}
                 </Button>
@@ -754,7 +777,7 @@ function View({
                   </Subtitle2>
                   {!draft.item && !id && (
                     <>
-                      <TopicOptions title={title} name={name} t={t} />
+                      <TopicOptions title={title} name={value=>{if(prefix(title)==="[Poll] "&&prefix(value)!=="[Poll] "){text(pollBody(body));chooseOptions("");}name(value);}} t={t} />
                       {snapshot && (
                         <Similar
                           title={title}
@@ -765,11 +788,14 @@ function View({
                       )}
                     </>
                   )}
+                  {pollDraft&&<ChoiceEditor value={choiceText} t={t} onChange={value=>{
+                    chooseOptions(value);text(old=>encodePoll(old,parseChoiceText(value)));
+                  }}/>}
                   <fieldset disabled={saving || uploading}>
                     <Editor
                       t={t}
-                      body={body}
-                      text={text}
+                      body={pollDraft?pollBody(body):body}
+                      text={pollDraft?value=>text(encodePoll(value,customChoices)):text}
                       focus={!!id || !!draft.item}
                     />
                   </fieldset>
@@ -781,13 +807,28 @@ function View({
                     busy={uploading}
                     setBusy={setUploading}
                   />
+                  {ctx&&!saving&&!uploading&&<ComposeTools ctx={ctx} append={addition=>text(current=>{
+                    const next=pollDraft?encodePoll(pollBody(current)+addition,customChoices):current+addition;
+                    return next.length<=10000?next:current;
+                  })}/>}
+                  {!draft.item&&draftKey&&<>
+                    <Checkbox checked={persistDraft} disabled={saving||uploading}
+                      label={t("Keep this draft on this device for 7 days","Diesen Entwurf 7 Tage auf diesem Gerät speichern")}
+                      onChange={(_,choice)=>{
+                        const enabled=choice.checked===true;keepDraft(enabled);
+                        if(!enabled)storageFail(!clearDeviceDraft(draftKey));
+                      }}/>
+                    {persistDraft&&<small>{t("Stored in this browser, not private or synced. Do not use on shared devices with sensitive content.","Im Browser gespeichert, nicht privat oder synchronisiert. Keine vertraulichen Inhalte auf gemeinsam genutzten Geräten.")}</small>}
+                    {draftStorageFailed&&<MessageBar intent="warning"><MessageBarBody>{t("Local draft storage is unavailable or could not be cleared. Check browser site data.","Lokaler Entwurfsspeicher nicht verfügbar oder nicht löschbar. Browser-Websitedaten prüfen.")}</MessageBarBody></MessageBar>}
+                  </>}
                   <Button
                     appearance="primary"
                     type="submit"
                     disabled={
                       saving ||
                       uploading ||
-                      !body.trim() ||
+                      !(pollDraft?pollBody(body):body).trim() ||
+                      (pollDraft&&!!choiceText.trim()&&!customChoices) ||
                       (!draft.item &&
                         mode !== "enabled" &&
                         mode !== "legacy") ||
@@ -804,7 +845,10 @@ function View({
                     type="button"
                     disabled={saving || uploading}
                     onClick={() => {
-                      if (!draft.item) drafts.delete(draftKey);
+                      if (!draft.item) {
+                        drafts.delete(draftKey);
+                        if(draftKey)clearDeviceDraft(draftKey);
+                      }
                       setDraft(undefined);
                       fail("");
                     }}

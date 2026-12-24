@@ -8,7 +8,7 @@ import {
 import { ToggleButton } from "@fluentui/react-components";
 import { Button, MessageBar, MessageBarBody } from "@fluentui/react-components";
 import * as React from "react";
-import { SignalPage, latest, reactions, Signal } from "./model";
+import { SignalPage, latest, reactions, Signal, controlTarget } from "./model";
 import { Context, controls } from "./Discover";
 import css from "./Board.module.scss";
 export function useCommunity(
@@ -55,7 +55,7 @@ export function useCommunity(
     wait(true);
     fail(false);
     try {
-      const control = target === "pin" || target === "answer";
+      const control = controlTarget(target);
       await repo.signal(id, target, value, previous);
       const result = await repo.signals(id, control);
       if (control) admin(result);
@@ -184,6 +184,7 @@ export function useCommunity(
     pin:
       t &&
       command("pin", "1", t("Pin topic", "Anheften"), t("Unpin", "Loslösen")),
+    announce: t && command("announce","1",t("Announce across board","Im gesamten Forum ankündigen"),t("Remove announcement","Ankündigung entfernen")),
     notice:
       t &&
       (error ? (

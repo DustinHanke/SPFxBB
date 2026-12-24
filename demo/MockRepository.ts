@@ -308,6 +308,17 @@ export class MockRepository implements Repository {
   public async posts(ids: number[]): Promise<Entry[]> {
     return this.read().posts.filter((x) => ids.indexOf(x.id) >= 0);
   }
+  public async moveTopic(item:Entry,destination:number):Promise<void>{
+    if(this.reader||!this.admin)throw Error("403");
+    const board=await this.open();
+    if(!board.forums.some(f=>f.id===destination)||!board.forums.some(f=>f.id===item.parent))throw Error("404");
+    if(destination===item.parent)return;
+    const db=this.read(),row=db.topics.find(x=>x.id===item.id);
+    if(!row)throw Error("404");
+    if(row.version!==item.version||row.parent!==item.parent)throw Error("412");
+    row.parent=destination;row.version=String(Number(row.version)+1);row.modified=new Date().toISOString();
+    localStorage.setItem(key,JSON.stringify(db));
+  }
   public async topics(ids: number[]): Promise<Entry[]> {
     return this.read().topics.filter((x) => ids.indexOf(x.id) >= 0);
   }

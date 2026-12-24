@@ -1,3 +1,4 @@
+import { KnowledgeFeedback } from "./KnowledgeFeedback";
 import { ReviewPanel } from "./KnowledgeReview";
 import * as React from "react";
 import {
@@ -209,6 +210,7 @@ function Reader({
         </>
       )}
       <ReviewPanel ctx={ctx} source={a} reload={()=>refresh(n=>n+1)} fresh={()=>article(repo,summary)} />
+      <KnowledgeFeedback ctx={ctx} source={a} fresh={()=>article(repo,summary)} />
       <div className={css.actions}>
         <Button
           icon={<ArrowDownloadRegular />}

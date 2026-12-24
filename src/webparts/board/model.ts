@@ -68,6 +68,7 @@ export interface Repository {
     requireProtection?: boolean,
   ): Promise<number>;
   update(kind: Kind, item: Entry, body: string): Promise<void>;
+  moveTopic(item: Entry, destination: number): Promise<void>;
 }
 export const size = 10;
 export function clean(value: string, max = 10000): string {
@@ -133,7 +134,7 @@ export interface SignalPage {
 }
 export const reactions = ["like", "thanks", "idea"];
 export function controlTarget(target: string): boolean {
-  return target === "pin" || target === "answer" || target === "review";
+  return target === "pin" || target === "answer" || target === "review" || target === "announce";
 }
 export function validSignal(control: boolean, target: string, value: string): void {
   if (
@@ -141,8 +142,12 @@ export function validSignal(control: boolean, target: string, value: string): vo
     (control
       ? target === "review"
         ? !/^(?:0|v1:\d{4}-\d{2}-\d{2}:[a-f0-9]{64})$/.test(value)
-        : !/^\d+$/.test(value)
-      : /^poll:[1-9]\d*$/.test(target)
+        : target === "announce" ? !/^[01]$/.test(value) : !/^\d+$/.test(value)
+      : /^helpful:[1-9]\d*:[a-f0-9]{64}$/.test(target)
+        ? !["yes","no",""].some(x=>x===value)
+        : /^choice:[1-9]\d*:[a-f0-9]{64}$/.test(target)
+        ? !(value===""||/^[1-6](?:,[1-6]){0,5}$/.test(value)&&new Set(value.split(",")).size===value.split(",").length)
+        : /^poll:[1-9]\d*$/.test(target)
         ? !["yes", "no", "abstain", ""].some(x => x === value)
         : !/^(topics|posts):[1-9]\d*$/.test(target) ||
           (value !== "" && reactions.indexOf(value) < 0))

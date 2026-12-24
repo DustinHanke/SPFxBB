@@ -1,6 +1,6 @@
 {
   "name": "spfx-bb",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "private": true,
   "engines": {
     "node": "24.x"
@@ -13,7 +13,8 @@
     "build": "heft build --clean --production && heft package-solution --production",
     "start": "heft start --clean",
     "demo": "node scripts/export-demo.mjs",
-    "tenant": "node scripts/check-tenant.mjs"
+    "tenant": "node scripts/check-tenant.mjs",
+    "isolation": "node scripts/check-isolation.mjs"
   },
   "dependencies": {
     "@fluentui/react-components": "9.75.3",
