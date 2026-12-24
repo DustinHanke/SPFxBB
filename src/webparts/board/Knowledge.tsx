@@ -1,3 +1,4 @@
+import { RelatedArticles } from "./RelatedArticles";
 import { KnowledgeFeedback } from "./KnowledgeFeedback";
 import { ReviewPanel } from "./KnowledgeReview";
 import * as React from "react";
@@ -132,7 +133,7 @@ export async function article(
   if (!solution) throw Error("404");
   return { topic, solution, controls: signals };
 }
-export function articleText(a: Article, t: Translate): string {
+export function articleText(a: Article, t: Translate, base?:string): string {
   const { topic, solution } = a;
   const format = (row: Entry) =>
     row.body + "\n\n" + row.author + " · " + row.modified;
@@ -143,14 +144,14 @@ export function articleText(a: Article, t: Translate): string {
       ? [t("Accepted answer", "Akzeptierte Lösung"), format(solution)]
       : []),
     t("Source", "Quelle"),
-    topicUrl(topic) + (solution ? "/" + (solution.id - 1) : ""),
+    topicUrl(topic,base) + (solution ? "/" + (solution.id - 1) : ""),
   ].join("\n\n");
 }
-export async function exportFaq(repo: Repository, candidates: Summary[], t: Translate): Promise<{text:string; omitted:number; included:number}> {
+export async function exportFaq(repo: Repository, candidates: Summary[], t: Translate, base?:string): Promise<{text:string; omitted:number; included:number}> {
   const articles: string[]=[];
   let missed=0;
   for(const candidate of candidates.slice(0,10)) {
-    try { articles.push(articleText(await article(repo,candidate),t)); }
+    try { articles.push(articleText(await article(repo,candidate),t,base)); }
     catch { missed++; }
   }
   return {text:[t("FAQ · verified source excerpts","FAQ · geprüfte Quellenauszüge"),
@@ -162,9 +163,11 @@ export async function exportFaq(repo: Repository, candidates: Summary[], t: Tran
 function Reader({
   summary,
   ctx,
+  candidates,
 }: {
   summary: Summary;
   ctx: Context;
+  candidates:Summary[];
 }): React.ReactElement {
   const { repo, t, stamp } = ctx;
   const [a, set] = React.useState<Article>(),
@@ -211,11 +214,12 @@ function Reader({
       )}
       <ReviewPanel ctx={ctx} source={a} reload={()=>refresh(n=>n+1)} fresh={()=>article(repo,summary)} />
       <KnowledgeFeedback ctx={ctx} source={a} fresh={()=>article(repo,summary)} />
+      <RelatedArticles ctx={ctx} topic={a.topic} controls={a.controls} candidates={candidates} reload={()=>refresh(n=>n+1)}/>
       <div className={css.actions}>
         <Button
           icon={<ArrowDownloadRegular />}
           onClick={() =>
-            download(articleText(a, t), "SPFxBB-" + topic.id + ".txt")
+            download(articleText(a, t, ctx.shareBase), "SPFxBB-" + topic.id + ".txt")
           }
         >
           {t("Export article", "Artikel exportieren")}
@@ -369,7 +373,7 @@ export function Knowledge({
         <Button disabled={exporting || !matches.some(x=>prefix(x.title)===types[3]||solved.has(x.id))}
           icon={<ArrowDownloadRegular />} onClick={async()=>{
             setExporting(true);note("");
-            try {const result=await exportFaq(repo,matches.filter(x=>prefix(x.title)===types[3]||solved.has(x.id)),t);
+            try {const result=await exportFaq(repo,matches.filter(x=>prefix(x.title)===types[3]||solved.has(x.id)),t,ctx.shareBase);
               if(result.included) download(result.text,"SPFxBB-FAQ.md");
               note(t("Exported","Exportiert")+": "+result.included+" · "+t("Skipped","Übersprungen")+": "+result.omitted);
             } catch {note(t("FAQ export failed","FAQ-Export fehlgeschlagen"));}
@@ -407,7 +411,7 @@ export function Knowledge({
                 </Button>
               ) : null}
             </div>
-            {active === topic.id && <Reader ctx={ctx} summary={topic} />}
+            {active === topic.id && <Reader ctx={ctx} summary={topic} candidates={s.topics} />}
           </div>
         );
       })}

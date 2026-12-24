@@ -1,3 +1,4 @@
+import { PersonalSync } from "./PersonalSync";
 import {
   Combobox,
   Option,
@@ -43,6 +44,7 @@ export interface Context {
   data: BoardData;
   t: Translate;
   stamp: (date: string) => string;
+  shareBase?: string;
 }
 export function Search({ repo, data, t, stamp }: Context): React.ReactElement {
   const [query, setQuery] = useState(""),
@@ -409,6 +411,7 @@ export function Personal({
             "Beim Öffnen dieser Seite wird nach neuen Antworten gesucht.",
           )}
       </p>
+      <PersonalSync ctx={ctx} changed={changed}/>
       {kind === "watch" && snapshot?.partial && (
         <p>
           {t(

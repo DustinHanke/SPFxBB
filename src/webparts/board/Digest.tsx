@@ -24,7 +24,8 @@ import css from "./Board.module.scss";
 
 export function topicUrl(topic: Summary, base = location.href): string {
   const path = "#bb/" + topic.parent + "/" + topic.id;
-  const url = new URL(base);
+  let url:URL;
+  try{url=new URL(base);}catch{return path;}
   if (url.protocol !== "https:" || url.username || url.password) return path;
   return url.origin + url.pathname + path;
 }
@@ -53,14 +54,16 @@ export function Share({
   topic,
   t,
   demo,
+  base,
 }: {
   topic: Summary;
   t: Translate;
   demo: boolean;
+  base?:string;
 }): React.ReactElement {
   const [open, toggle] = React.useState(false),
     [copy, set] = React.useState("");
-  const url = topicUrl(topic),
+  const url = topicUrl(topic,base),
     external = !demo && url.startsWith("https://");
   return (
     <>
@@ -86,7 +89,7 @@ export function Share({
           >
             {t("Copy link", "Link kopieren")}
           </Button>
-          <Button icon={<ArrowDownloadRegular />} onClick={()=>download(discussionCard(topic,t),"SPFxBB-card-"+topic.id+".json")}>
+          <Button icon={<ArrowDownloadRegular />} onClick={()=>download(discussionCard(topic,t,base),"SPFxBB-card-"+topic.id+".json")}>
             {t("Export Adaptive Card","Adaptive Card exportieren")}
           </Button>
           {external ? (
@@ -113,7 +116,7 @@ export function Share({
               </Link>
             </>
           ) : (
-            <span>{t("Demo link only", "Nur Demo-Link")}</span>
+            <span>{demo?t("Demo link only", "Nur Demo-Link"):t("Internal link only; configure the SharePoint board page.","Nur interner Link; SharePoint-Forumsseite konfigurieren.")}</span>
           )}
           {copy && <span role="status">{copy}</span>}
         </div>
@@ -221,7 +224,7 @@ export function Digest({
                     " " +
                     t("replies", "Antworten") +
                     "\n" +
-                    topicUrl(x.topic),
+                    topicUrl(x.topic,ctx.shareBase),
                 ),
               ].join("\n\n"),
               "SPFxBB-" + days + "d.txt",

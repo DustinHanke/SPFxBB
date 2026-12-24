@@ -89,7 +89,7 @@ export function ThreadBrief({ctx,topic}:{ctx:Context;topic:Entry}):React.ReactEl
         {brief.replies.filter(row=>row.id!==brief.accepted?.id).slice(0,5).map(row=>render(row,true,t("Reply excerpt","Antwortauszug")))}
         <Text size={200}>{t("Preview shows up to five additional replies; export includes all read excerpts.","Vorschau zeigt bis zu fünf weitere Antworten; Export enthält alle gelesenen Auszüge.")}</Text>
         <div className={css.actions}>
-          <Button icon={<ArrowDownloadRegular/>} onClick={()=>download(briefText(brief),"SPFxBB-thread-"+topic.id+".md")}>{t("Export Markdown brief","Markdown-Überblick exportieren")}</Button>
+          <Button icon={<ArrowDownloadRegular/>} onClick={()=>download(briefText(brief,ctx.shareBase),"SPFxBB-thread-"+topic.id+".md")}>{t("Export Markdown brief","Markdown-Überblick exportieren")}</Button>
           <Button onClick={()=>void load()}>{t("Refresh sources","Quellen aktualisieren")}</Button>
         </div>
       </>}

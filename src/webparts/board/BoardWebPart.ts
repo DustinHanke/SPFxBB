@@ -1,3 +1,5 @@
+import { IPropertyPaneConfiguration, PropertyPaneTextField } from "@microsoft/sp-property-pane";
+import { boardPage } from "./BoardUrl";
 import { ThemeProvider } from "@microsoft/sp-component-base";
 import { SPHttpClient } from "@microsoft/sp-http";
 import * as React from "react";
@@ -6,7 +8,7 @@ import { BaseClientSideWebPart } from "@microsoft/sp-webpart-base";
 import { Board } from "./Board";
 import { SharePointRepository } from "./SharePointRepository";
 
-export default class BoardWebPart extends BaseClientSideWebPart<{}> {
+export default class BoardWebPart extends BaseClientSideWebPart<{canonicalPage?:string}> {
   private dark?: boolean;
   private themes?: ThemeProvider;
   protected async onInit(): Promise<void> {
@@ -26,20 +28,37 @@ export default class BoardWebPart extends BaseClientSideWebPart<{}> {
   public render(): void {
     const { pageContext, spHttpClient } = this.context;
     if (!this.root) this.root = createRoot(this.domElement);
-    if (!this.repo)
+    const web=pageContext.web?.absoluteUrl;
+    const teams=!!this.context.sdks.microsoftTeams;
+    if(!web){this.root.render(React.createElement("p",{}, "SPFxBB: SharePoint site context is unavailable. Use a configured team site."));return;}
+    const configured=this.properties.canonicalPage?boardPage(this.properties.canonicalPage,web):undefined;
+    if (!this.repo || this.repo.scope!==web)
       this.repo = new SharePointRepository(
         spHttpClient,
-        pageContext.web.absoluteUrl,
+        web,
         SPHttpClient.configurations.v1,
       );
     this.root.render(
       React.createElement(Board, {
+        key:web,
         repo: this.repo,
+        shareBase: configured ?? (teams ? "" : undefined),
+        teamsHost:teams,
         dark: this.dark,
         theme: this.themes?.tryGetThemeV2(),
         german: /^de/i.test(pageContext.cultureInfo.currentUICultureName),
       }),
     );
+  }
+  protected getPropertyPaneConfiguration():IPropertyPaneConfiguration {
+    const de=/^de/i.test(this.context.pageContext.cultureInfo.currentUICultureName);
+    return {pages:[{groups:[{groupName:"SPFxBB",groupFields:[
+      PropertyPaneTextField("canonicalPage",{
+        label:de?"Forumsseite für Freigabelinks":"Canonical board page for sharing",
+        description:de?"Gleiche SharePoint-Website. In Teams für externe Links erforderlich.":"Same SharePoint web. Required for external links in Teams.",
+        onGetErrorMessage:value=>!value||boardPage(value,this.context.pageContext.web.absoluteUrl)?"":de?"Gültige Site Pages URL derselben Website eingeben.":"Enter a valid same-web Site Pages URL."
+      })
+    ]}]}]};
   }
   protected onDispose(): void {
     this.themes?.themeChangedEvent.remove(this, this.syncTheme);

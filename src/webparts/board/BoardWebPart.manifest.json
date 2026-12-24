@@ -6,7 +6,7 @@
   "version": "*",
   "manifestVersion": 2,
   "requiresCustomScript": false,
-  "supportedHosts": ["SharePointWebPart"],
+  "supportedHosts": ["SharePointWebPart", "TeamsTab"],
   "supportsThemeVariants": true,
   "preconfiguredEntries": [
     {
@@ -15,7 +15,7 @@
       "title": { "default": "SPFxBB" },
       "description": { "default": "Community discussion board" },
       "officeFabricIconFontName": "Forum",
-      "properties": {}
+      "properties": {"canonicalPage": ""}
     }
   ]
 }

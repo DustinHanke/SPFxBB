@@ -1,6 +1,6 @@
 # SPFxBB
 
-Classic discussion forums for SharePoint Online. **3.1.0 · shared-audience Core edition**
+Classic discussion forums for SharePoint Online. **3.2.0 · shared-audience Core edition**
 
 Use a modern SharePoint page to host persistent discussions. Each forum groups related topics, replies and accepted answers. The web part uses the current user's SharePoint connection. No separate registration, hosted API, Graph permissions or external database is required for this edition.
 
@@ -23,6 +23,10 @@ Nested category folders, owner forum editing with optimistic concurrency, aggreg
 ## 3.1 Classic moderation
 
 Owner topic moves and announcements, multi-choice polls, multi-quotes, opt-in browser drafts, signatures, text mentions, revision-specific knowledge feedback and a read-only separate-site permission isolation checker. [Details and remaining boundaries](docs/CLASSIC-3.1.md).
+
+## 3.2 Optional M365 integration
+
+Manual SharePoint-backed personal-state sync, on-demand directory profile lookup, Teams channel-tab manifest support, curated related discussions, and Power BI/Power Automate starter guidance. [Provisioning, security boundaries and pilot checks](docs/INTEGRATION-3.2.md). Local demo is simulated; actual tenant acceptance remains open.
 
 ## Try a conversation
 

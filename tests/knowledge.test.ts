@@ -106,3 +106,12 @@ it("exports a source-linked adaptive card without query parameters",async()=>{
  expect(card.type).toBe("AdaptiveCard");expect(card.actions[0].url).toBe("https://tenant.example/sites/a/SitePages/board.aspx#bb/3/14");
  expect(JSON.stringify(card)).not.toContain("secret");
 });
+
+it("Teams source links remain internal when no canonical board page has been configured",async()=>{
+ const topic=await repo.topic(14);
+ expect(topicUrl(topic,"")).toBe("#bb/3/14");
+ const {discussionCard}=await import("../src/webparts/board/Digest");
+ expect(JSON.parse(discussionCard(topic,en=>en,"")).actions).toEqual([]);
+ const {articleText,article}=await import("../src/webparts/board/Knowledge");
+ expect(articleText(await article(repo,topic),en=>en,"")).toContain("#bb/3/14/1");
+});

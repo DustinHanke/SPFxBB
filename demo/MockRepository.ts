@@ -1,3 +1,5 @@
+import type {DirectoryProfileData} from "../src/webparts/board/DirectoryProfile";
+import {PersonalState,PersonalRecord,validatePersonalState} from "../src/webparts/board/PersonalState";
 import {
   Revision,
   Protection,
@@ -307,6 +309,20 @@ export class MockRepository implements Repository {
   }
   public async posts(ids: number[]): Promise<Entry[]> {
     return this.read().posts.filter((x) => ids.indexOf(x.id) >= 0);
+  }
+  public async directoryProfile(user:number):Promise<DirectoryProfileData>{
+    if([1,2,3,4,5].indexOf(user)<0)throw Error("404");
+    return {position:"Demo contributor",department:"Fictional example department"};
+  }
+  public async personalState():Promise<PersonalRecord|null>{
+    const raw=localStorage.getItem("spfxbb.demo.personal.cloud");
+    return raw?JSON.parse(raw):null;
+  }
+  public async savePersonalState(state:PersonalState,previous:PersonalRecord|null):Promise<void>{
+    if(this.reader)throw Error("403");
+    const current=await this.personalState();
+    if(!current&&previous||current&&(!previous||previous.owner!==1||previous.id!==current.id||previous.version!==current.version))throw Error("412");
+    localStorage.setItem("spfxbb.demo.personal.cloud",JSON.stringify({id:1,owner:1,version:String(Number(current?.version||"0")+1),state:validatePersonalState(state)}));
   }
   public async moveTopic(item:Entry,destination:number):Promise<void>{
     if(this.reader||!this.admin)throw Error("403");

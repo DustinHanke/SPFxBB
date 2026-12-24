@@ -1,5 +1,8 @@
 import type { Translate } from "./Editor";
 export const errors: Record<string, [string, string]> = {
+  "personal.config":["Personal sync list is missing or not correctly protected. Ask the site owner to provision it.","Synchronisierungsliste fehlt oder ist nicht korrekt geschützt. Websitebesitzer um Einrichtung bitten."],
+  "personal.invalid":["Saved personal state is invalid or too large.","Gespeicherte persönliche Daten sind ungültig oder zu groß."],
+  "personal.conflict":["Multiple or incomplete personal records. Ask the site owner to inspect the list.","Mehrere oder unvollständige persönliche Einträge. Websitebesitzer um Prüfung bitten."],
   "schema.unmarked": [
     "No schema version recorded. Check individual features.",
     "Keine Schemaversion hinterlegt. Funktionen einzeln prüfen.",

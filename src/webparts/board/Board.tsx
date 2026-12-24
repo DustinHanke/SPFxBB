@@ -84,6 +84,8 @@ interface Props {
   theme?: Theme;
   dark?: boolean;
   german: boolean;
+  shareBase?: string;
+  teamsHost?: boolean;
 }
 interface Screen {
   data: BoardData;
@@ -134,6 +136,8 @@ function View({
   demo,
   dark,
   german,
+  shareBase,
+  teamsHost,
   hash,
   drafts,
 }: Props & {
@@ -357,7 +361,7 @@ function View({
     }
   }
   const data = screen?.data;
-  const ctx: Context | undefined = data ? { data, repo, t, stamp } : undefined;
+  const ctx: Context | undefined = data ? { data, repo, t, stamp, shareBase } : undefined;
   const community = useCommunity(ctx, id, revision);
   const pending = ctx ? notifications(ctx, snapshot).length : 0;
   const forum = data?.forums.find((x) => x.id === f);
@@ -505,7 +509,7 @@ function View({
   return (
     <FileSource.Provider value={repo}>
       <div
-        data-spfxbb="3.1"
+        data-spfxbb="3.2"
         data-theme={dark === undefined ? undefined : dark ? "dark" : "light"}
         className={css.board}
         lang={german ? "de" : "en"}
@@ -595,6 +599,7 @@ function View({
             />
           )}
         </header>
+        {teamsHost&&shareBase===""&&<MessageBar intent="warning"><MessageBarBody>{t("Teams tab: configure a same-site SharePoint board page before sharing external links.","Teams-Registerkarte: Forumsseite derselben SharePoint-Website für externe Links konfigurieren.")}</MessageBarBody></MessageBar>}
         {f > 0 && (
           <Breadcrumb aria-label={t("Breadcrumb", "Pfad")}>
             <BreadcrumbItem>
@@ -706,7 +711,7 @@ function View({
                   <div className={css.actions}>
                     <Toggle kind="saved" ctx={ctx} id={id} changed={changed} />
                     <Toggle kind="watch" ctx={ctx} id={id} changed={changed} />
-                    {topic && <Share topic={topic} t={t} demo={!!demo} />}
+                    {topic && <Share topic={topic} t={t} demo={!!demo} base={shareBase} />}
                     {community.pin}
                     {community.announce}
                     {topic && !draft && <MoveTopic ctx={ctx} topic={topic} />}

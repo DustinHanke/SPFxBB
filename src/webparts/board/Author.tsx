@@ -1,3 +1,4 @@
+import { DirectoryProfile } from "./DirectoryProfile";
 import { Link } from "@fluentui/react-components";
 import * as React from "react";
 import { Snapshot } from "./activity";
@@ -49,6 +50,7 @@ export function Author({
   return (
     <aside className={css.profile}>
       <strong>{item.author}</strong>
+      <DirectoryProfile repo={repo} id={item.owner} name={item.author} t={t}/>
       <span>
         {snapshot.partial
           ? t("Recent activity", "Letzte Aktivitäten")

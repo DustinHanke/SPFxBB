@@ -1,3 +1,5 @@
+import type { DirectoryProfileData } from "./DirectoryProfile";
+import type { PersonalState, PersonalRecord } from "./PersonalState";
 export interface Forum {
   id: number;
   title: string;
@@ -69,6 +71,9 @@ export interface Repository {
   ): Promise<number>;
   update(kind: Kind, item: Entry, body: string): Promise<void>;
   moveTopic(item: Entry, destination: number): Promise<void>;
+  personalState(): Promise<PersonalRecord|null>;
+  directoryProfile(user:number): Promise<DirectoryProfileData>;
+  savePersonalState(state: PersonalState, previous: PersonalRecord|null): Promise<void>;
 }
 export const size = 10;
 export function clean(value: string, max = 10000): string {
@@ -134,7 +139,7 @@ export interface SignalPage {
 }
 export const reactions = ["like", "thanks", "idea"];
 export function controlTarget(target: string): boolean {
-  return target === "pin" || target === "answer" || target === "review" || target === "announce";
+  return target === "pin" || target === "answer" || target === "review" || target === "announce" || target === "related";
 }
 export function validSignal(control: boolean, target: string, value: string): void {
   if (
@@ -142,7 +147,7 @@ export function validSignal(control: boolean, target: string, value: string): vo
     (control
       ? target === "review"
         ? !/^(?:0|v1:\d{4}-\d{2}-\d{2}:[a-f0-9]{64})$/.test(value)
-        : target === "announce" ? !/^[01]$/.test(value) : !/^\d+$/.test(value)
+        : target === "announce" ? !/^[01]$/.test(value) : target === "related" ? !(value==="0"||/^[1-9]\d*(?:,[1-9]\d*){0,4}$/.test(value)&&new Set(value.split(",")).size===value.split(",").length&&value.split(",").every(x=>Number.isSafeInteger(Number(x)))) : !/^\d+$/.test(value)
       : /^helpful:[1-9]\d*:[a-f0-9]{64}$/.test(target)
         ? !["yes","no",""].some(x=>x===value)
         : /^choice:[1-9]\d*:[a-f0-9]{64}$/.test(target)

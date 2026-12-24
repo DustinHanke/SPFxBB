@@ -1,3 +1,5 @@
+import { DirectoryProfileData, normalizeProperty, sameTenantPhoto } from "./DirectoryProfile";
+import { acceptsPersonalStore, parsePersonalState, validatePersonalState, PersonalState, PersonalRecord, PersonalMetadata, PersonalField } from "./PersonalState";
 import matrix from "./schema-matrix.json";
 import { Field, Metadata, Probe, SchemaReport, assess, usable } from "./schema";
 import { SearchEnvelope, searchPath, hydrate } from "./SearchIndex";
@@ -137,7 +139,7 @@ export class SharePointRepository implements Repository {
     for (let attempt = 0; ; attempt++) {
       const result = await this.client.fetch(
         this.url +
-          (path.indexOf("/_api/search/") === 0 ? path : "/_api/web/" + path),
+          (path.indexOf("/_api/") === 0 ? path : "/_api/web/" + path),
         this.config,
         {
           method: data ? "POST" : "GET",
@@ -323,6 +325,51 @@ export class SharePointRepository implements Repository {
       { BBText: clean(body) },
       version,
     );
+  }
+  public async directoryProfile(user:number):Promise<DirectoryProfileData>{
+    const person=await this.request<{Id:number;LoginName:string}>("siteusers/getbyid("+key(user)+")?$select=Id,LoginName");
+    if(person.Id!==user||typeof person.LoginName!=="string"||!person.LoginName||person.LoginName.length>512)throw Error("404");
+    const account=encodeURIComponent("'"+person.LoginName.replace(/'/g,"''")+"'").replace(/'/g,"%27");
+    const get=async(property:string):Promise<unknown>=>{
+      try{
+        const result=await this.request<{value?:unknown;d?:{GetUserProfilePropertyFor?:unknown}}>("/_api/SP.UserProfiles.PeopleManager/GetUserProfilePropertyFor(accountName=@v,propertyName='"+property+"')?@v="+account);
+        return result.value??result.d?.GetUserProfilePropertyFor;
+      }catch{return undefined;}
+    };
+    const [department,position,photo]=await Promise.all([get("Department"),get("Title"),get("PictureURL")]);
+    return {department:normalizeProperty(department),position:normalizeProperty(position),photo:sameTenantPhoto(photo,this.url)};
+  }
+  private async personalRead():Promise<{user:number;write:boolean;record:PersonalRecord|null}>{
+    const path=list("BBPersonal");
+    const [me,meta,fields]=await Promise.all([
+      this.request<{Id:number}>("currentuser?$select=Id"),
+      this.request<PersonalMetadata>(path+"?$select=BaseTemplate,ReadSecurity,WriteSecurity,EnableVersioning,EffectiveBasePermissions"),
+      this.request<{value:PersonalField[]}>(path+"/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues&$filter=InternalName eq 'Title' or InternalName eq 'BBText'")
+    ]);
+    if(!Number.isSafeInteger(me.Id)||me.Id<1||!acceptsPersonalStore(meta,fields.value))throw Error("personal.config");
+    const user=me.Id,write=(Number(meta.EffectiveBasePermissions.Low)&6)===6;
+    type Row={Id:number;Title:string;BBText:string;Author:{Id:number};"@odata.etag"?:string;"odata.etag"?:string};
+    const select="?$select=Id,Title,BBText,Author/Id&$expand=Author";
+    const title="user-"+user;
+    const rows=await this.request<{value:Row[];"@odata.nextLink"?:string;"odata.nextLink"?:string}>(path+"/items"+select+"&$filter=Title eq '"+title+"' and Author/Id eq "+user+"&$top=2");
+    if(rows.value.length>1||rows["@odata.nextLink"]||rows["odata.nextLink"])throw Error("personal.conflict");
+    if(!rows.value.length)return {user,write,record:null};
+    const id=key(rows.value[0].Id);
+    let version="";
+    const item=await this.request<Row>(path+"/items("+id+")"+select,undefined,undefined,h=>{version=h?.get("ETag")||"";});
+    if(item.Id!==id||item.Title!==title||item.Author?.Id!==user)throw Error("403");
+    const etag=item["@odata.etag"]||item["odata.etag"]||version;
+    if(!etag?.trim()||etag.trim()==="*")throw Error("Missing ETag");
+    return {user,write,record:{id,owner:user,version:etag,state:parsePersonalState(item.BBText)}};
+  }
+  public async personalState():Promise<PersonalRecord|null>{return (await this.personalRead()).record;}
+  public async savePersonalState(state:PersonalState,previous:PersonalRecord|null):Promise<void>{
+    const payload=JSON.stringify(validatePersonalState(state));
+    const {user,write,record}=await this.personalRead();
+    if(!write)throw Error("403");
+    if(!record&&previous||record&&(!previous||previous.owner!==user||previous.id!==record.id||previous.version!==record.version))throw Error("412");
+    if(record)await this.request(list("BBPersonal")+"/items("+record.id+")",{BBText:payload},record.version);
+    else await this.request(list("BBPersonal")+"/items",{Title:"user-"+user,BBText:payload});
   }
   public async moveTopic(item: Entry, destination: number): Promise<void> {
     const version=item.version?.trim();
