@@ -1,3 +1,5 @@
+import { People, TopicOptions, topicName, prefix } from "./CommunityHub";
+import { PeopleRegular } from "@fluentui/react-icons";
 import {
   TextQuoteRegular,
   ChatMultipleFilled,
@@ -218,7 +220,11 @@ function View({
             if (active) setSnapshot(result);
           })
           .catch(() => {
-            if (active) setSnapshot(undefined);
+            if (active) {
+              setSnapshot(undefined);
+              if (hash === "#bb/people")
+                fail(t("Activity unavailable", "Aktivität nicht verfügbar"));
+            }
           });
       }
     }
@@ -266,6 +272,9 @@ function View({
       saving ||
       uploading ||
       locked.current ||
+      (!draft.item &&
+        !id &&
+        (!topicName(title).trim() || title.length > 180)) ||
       (!draft.item && mode !== "enabled" && mode !== "legacy")
     )
       return;
@@ -451,7 +460,7 @@ function View({
   return (
     <FileSource.Provider value={repo}>
       <div
-        data-spfxbb="1.2"
+        data-spfxbb="1.3"
         data-theme={dark === undefined ? undefined : dark ? "dark" : "light"}
         className={css.board}
         lang={german ? "de" : "en"}
@@ -486,6 +495,13 @@ function View({
                 <AlertRegular fontSize={18} />
                 {t("Following", "Abonnements")}
                 {pending > 0 ? " (" + pending + ")" : ""}
+              </Link>
+              <Link
+                href="#bb/people"
+                aria-current={hash === "#bb/people" ? "page" : undefined}
+              >
+                <PeopleRegular />
+                {t("People", "Personen")}
               </Link>
               {data?.admin && (
                 <Link
@@ -545,7 +561,15 @@ function View({
             <SkeletonItem size={64} />
           </Skeleton>
         )}
-        {ctx && hash === "#bb/search" ? (
+        {ctx && hash === "#bb/people" ? (
+          snapshot ? (
+            <People ctx={ctx} s={snapshot} />
+          ) : (
+            <p role="status">
+              {t("Waiting for activity data.", "Warte auf Aktivitätsdaten.")}
+            </p>
+          )
+        ) : ctx && hash === "#bb/search" ? (
           <Search {...ctx} />
         ) : ctx && (hash === "#bb/saved" || hash === "#bb/watch") ? (
           <Personal
@@ -613,6 +637,7 @@ function View({
                       </Link>
                     )}
                   </div>
+                  {topic && prefix(topic.title) === "[Poll] " && community.poll}
                   {community.notice}
                 </>
               )}
@@ -698,15 +723,7 @@ function View({
                         : t("New topic", "Neues Thema")}
                   </Subtitle2>
                   {!draft.item && !id && (
-                    <Field label={t("Title", "Titel")}>
-                      <Input
-                        autoFocus
-                        required
-                        maxLength={180}
-                        value={title}
-                        onChange={(e) => name(e.target.value)}
-                      />
-                    </Field>
+                    <TopicOptions title={title} name={name} t={t} />
                   )}
                   <fieldset disabled={saving || uploading}>
                     <Editor
@@ -734,7 +751,9 @@ function View({
                       (!draft.item &&
                         mode !== "enabled" &&
                         mode !== "legacy") ||
-                      (!id && !draft.item && !title.trim())
+                      (!id &&
+                        !draft.item &&
+                        (!topicName(title).trim() || title.length > 180))
                     }
                   >
                     {draft.item

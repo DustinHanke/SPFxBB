@@ -136,8 +136,10 @@ export function validSignal(
   if (
     control
       ? !(target === "pin" || target === "answer") || !/^\d+$/.test(value)
-      : !/^(topics|posts):[1-9]\d*$/.test(target) ||
-        (value !== "" && reactions.indexOf(value) < 0)
+      : /^poll:[1-9]\d*$/.test(target)
+        ? !["yes", "no", "abstain", ""].some((x) => x === value)
+        : !/^(topics|posts):[1-9]\d*$/.test(target) ||
+          (value !== "" && reactions.indexOf(value) < 0)
   )
     throw new Error("Invalid signal");
 }

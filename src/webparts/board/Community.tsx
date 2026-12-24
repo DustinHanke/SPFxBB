@@ -1,3 +1,5 @@
+import { tally } from "./CommunityHub";
+import { Card, Subtitle2 } from "@fluentui/react-components";
 import {
   ThumbLikeRegular,
   HeartRegular,
@@ -136,6 +138,48 @@ export function useCommunity(
   const t = ctx?.t;
   return {
     answer,
+    poll:
+      feedback && ctx && t && !feedback.partial
+        ? (() => {
+            const target = "poll:" + id;
+            const prev = feedback.rows.find(
+              (x) => x.target === target && x.user === ctx.data.user,
+            );
+            const counts = tally(feedback.rows, target);
+            return (
+              <Card appearance="outline">
+                <Subtitle2>{t("Community poll", "Umfrage")}</Subtitle2>
+                <div className={css.actions}>
+                  {["yes", "no", "abstain"].map((v, i) => (
+                    <ToggleButton
+                      key={v}
+                      checked={prev?.value === v}
+                      disabled={!ctx.data.write || busy}
+                      onClick={() =>
+                        send(target, prev?.value === v ? "" : v, prev)
+                      }
+                    >
+                      {
+                        [
+                          t("Yes", "Ja"),
+                          t("No", "Nein"),
+                          t("Abstain", "Enthaltung"),
+                        ][i]
+                      }{" "}
+                      · {counts[i]}
+                    </ToggleButton>
+                  ))}
+                </div>
+                <small>
+                  {t(
+                    "Votes are public. Select your vote again to withdraw it.",
+                    "Stimmen sind öffentlich. Erneut wählen, um die Stimme zurückzunehmen.",
+                  )}
+                </small>
+              </Card>
+            );
+          })()
+        : null,
     panel,
     pin:
       t &&
