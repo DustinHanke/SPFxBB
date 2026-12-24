@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx-build/package-solution.schema.json",
+  "solution": {
+    "name": "spfx-bb",
+    "id": "726e59b8-e37c-42ad-a648-364efe1b87ec",
+    "version": "0.1.0.0",
+    "includeClientSideAssets": true,
+    "skipFeatureDeployment": true
+  },
+  "paths": { "zippedPackage": "solution/spfx-bb.sppkg" }
+}

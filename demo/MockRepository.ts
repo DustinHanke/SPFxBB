@@ -1,0 +1,183 @@
+import {
+  BoardData,
+  Entry,
+  Kind,
+  Repository,
+  clean,
+  pageOf,
+  Page,
+} from "../src/webparts/board/model";
+const forums = [
+  ["Community", "Welcome & introductions", "Meet the people behind the posts."],
+  [
+    "Community",
+    "Around the office",
+    "Events, meetups and everyday conversation.",
+  ],
+  [
+    "Knowledge exchange",
+    "Microsoft 365",
+    "Ask questions about Teams, SharePoint and automation.",
+  ],
+  [
+    "Knowledge exchange",
+    "Tips & tutorials",
+    "Share a shortcut or walk someone through a solution.",
+  ],
+  ["Knowledge exchange", "Ideas & feedback", "Help shape our community."],
+].map(([category, title, description], i) => ({
+  category,
+  title,
+  description,
+  id: i + 1,
+}));
+type Database = Record<Kind, Entry[]>;
+const key = "spfxbb.demo.v1";
+function seed(): Database {
+  const topics: Entry[] = [];
+  const posts: Entry[] = [];
+  const names = ["Sam Lee", "Mia Klein", "Alex Green", "Robin Park"];
+  function add(kind: Kind, parent: number, title: string, body: string): void {
+    const rows = kind === "topics" ? topics : posts;
+    const id = rows.length + 1;
+    const created = new Date(Date.now() - (30 - id) * 3600000).toISOString();
+    rows.push({
+      id,
+      title,
+      body,
+      created,
+      modified: created,
+      parent,
+      author: names[id % 4],
+      owner: 2 + (id % 4),
+      version: "1",
+    });
+  }
+  for (const channel of [
+    "Finance",
+    "Design",
+    "Service",
+    "Marketing",
+    "Operations",
+    "HR",
+    "Sales",
+    "Research",
+    "Support",
+    "Product",
+    "Engineering",
+  ]) {
+    add(
+      "topics",
+      1,
+      "Meet the " + channel + " team",
+      "Welcome to " +
+        channel +
+        "! What would you like to learn about our work?",
+    );
+  }
+  add(
+    "topics",
+    1,
+    "Introduce yourself here",
+    "Where are you based and what are you working on this week?",
+  );
+  add(
+    "posts",
+    12,
+    "",
+    "Hi from Copenhagen! I’m working on making our onboarding easier to follow.",
+  );
+  add(
+    "topics",
+    2,
+    "Lunch club on Thursday",
+    "We are meeting in the courtyard at noon. Everyone is welcome!",
+  );
+  add(
+    "topics",
+    3,
+    "How do you organize shared documents?",
+    "Our team is moving away from nested folders. What has worked well for you?",
+  );
+  add(
+    "posts",
+    14,
+    "",
+    "We use a project column and save a filtered view for each team.",
+  );
+  add(
+    "topics",
+    4,
+    "Quick tip for sharing a Teams message",
+    "Open the message menu and choose Copy link. Recipients still need access to the conversation.",
+  );
+  return { topics, posts };
+}
+export class MockRepository implements Repository {
+  public constructor(private reader = false) {}
+  private read(): Database {
+    const saved = localStorage.getItem(key);
+    if (saved) return JSON.parse(saved);
+    const db = seed();
+    localStorage.setItem(key, JSON.stringify(db));
+    return db;
+  }
+  public async open(): Promise<BoardData> {
+    return {
+      forums,
+      user: 1,
+      name: "Jamie Morgan",
+      write: !this.reader,
+      edit: !this.reader,
+    };
+  }
+  public async page(kind: Kind, parent: number, after?: number): Promise<Page> {
+    const desc = kind === "topics";
+    const rows = this.read()[kind].filter(
+      (e) =>
+        e.parent === parent && (!after || (desc ? e.id < after : e.id > after)),
+    );
+    return pageOf(desc ? rows.reverse() : rows);
+  }
+  public async topic(id: number): Promise<Entry> {
+    const row = this.read().topics.find((x) => x.id === id);
+    if (!row) throw new Error("404");
+    return row;
+  }
+  public async create(
+    kind: Kind,
+    parent: number,
+    body: string,
+    title?: string,
+  ): Promise<number> {
+    if (this.reader) throw new Error("403");
+    const db = this.read();
+    if (!(kind === "topics" ? forums : db.topics).some((x) => x.id === parent))
+      throw new Error("404");
+    const id = db[kind].length + 1;
+    const now = new Date().toISOString();
+    db[kind].push({
+      parent,
+      id,
+      body: clean(body),
+      title: kind === "topics" ? clean(title || "", 180) : "",
+      owner: 1,
+      author: "Jamie Morgan",
+      created: now,
+      modified: now,
+      version: "1",
+    });
+    localStorage.setItem(key, JSON.stringify(db));
+    return id;
+  }
+  public async update(kind: Kind, item: Entry, body: string): Promise<void> {
+    const db = this.read();
+    const row = db[kind].find((x) => x.id === item.id);
+    if (this.reader || !row || row.owner !== 1) throw new Error("403");
+    if (item.version !== row.version) throw new Error("412");
+    row.body = clean(body);
+    row.modified = new Date().toISOString();
+    row.version = String(Number(row.version) + 1);
+    localStorage.setItem(key, JSON.stringify(db));
+  }
+}

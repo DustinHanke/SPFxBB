@@ -1,0 +1,21 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx/client-side-web-part-manifest.schema.json",
+  "id": "a9177ee5-4b9d-40c1-bc09-c1cd488443e4",
+  "alias": "BoardWebPart",
+  "componentType": "WebPart",
+  "version": "*",
+  "manifestVersion": 2,
+  "requiresCustomScript": false,
+  "supportedHosts": ["SharePointWebPart"],
+  "supportsThemeVariants": true,
+  "preconfiguredEntries": [
+    {
+      "groupId": "1edbd9a8-0bfb-4aa2-9afd-14b8c45dd489",
+      "group": { "default": "Community" },
+      "title": { "default": "SPFxBB" },
+      "description": { "default": "Community discussion board" },
+      "officeFabricIconFontName": "Forum",
+      "properties": {}
+    }
+  ]
+}

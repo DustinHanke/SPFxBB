@@ -1,0 +1,380 @@
+import * as React from "react";
+import { Button } from "@fluentui/react-button";
+import { BoardData, Entry, Kind, Page, Repository, size } from "./model";
+import css from "./Board.module.scss";
+const { useState, useEffect } = React;
+interface Props {
+  repo: Repository;
+  demo?: boolean;
+  german: boolean;
+}
+interface Screen {
+  data: BoardData;
+  page: Page;
+  topic?: Entry;
+}
+const home = "#bb";
+const link = (forum: number, topic = 0, after = 0): string =>
+  home +
+  "/" +
+  forum +
+  (topic || after ? "/" + topic : "") +
+  (after ? "/" + after : "");
+function initials(name: string): string {
+  return name
+    .split(" ")
+    .map((s) => s[0])
+    .join("")
+    .slice(0, 2);
+}
+export function Board(props: Props): React.ReactElement {
+  const [hash, setHash] = useState(location.hash);
+  useEffect(() => {
+    const change = (): void => setHash(location.hash);
+    window.addEventListener("hashchange", change);
+    return () => window.removeEventListener("hashchange", change);
+  }, []);
+  return <View {...props} key={hash} hash={hash} />;
+}
+function View({
+  repo,
+  demo,
+  german,
+  hash,
+}: Props & { hash: string }): React.ReactElement {
+  const t = (en: string, de: string): string => (german ? de : en);
+  const route = /^#bb\/(\d+)(?:\/(\d+))?(?:\/(\d+))?$/.exec(hash);
+  const f = Number(route?.[1] || 0),
+    id = Number(route?.[2] || 0),
+    after = Number(route?.[3] || 0);
+  const [screen, setScreen] = useState<Screen>();
+  const [revision, reload] = useState(0);
+  const [failure, fail] = useState("");
+  const [saving, save] = useState(false);
+  const [draft, setDraft] = useState<{ item?: Entry; kind: Kind }>();
+  const [body, text] = useState("");
+  const [title, name] = useState("");
+  const [query, filter] = useState("");
+  const stamp = (date: string): string =>
+    new Date(date).toLocaleString(german ? "de-DE" : "en-GB", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  function message(err: Error): string {
+    if (err.message === "412")
+      return t(
+        "Another edit was saved. Copy your draft and reload.",
+        "Neue Version vorhanden. Entwurf kopieren und neu laden.",
+      );
+    if (err.message === "403")
+      return t("Access denied.", "Zugriff verweigert.");
+    return t(
+      "Could not complete the request. Check the connection and board setup.",
+      "Anfrage fehlgeschlagen. Verbindung und Einrichtung prüfen.",
+    );
+  }
+  useEffect(() => {
+    let active = true;
+    async function load(): Promise<void> {
+      const data = await repo.open();
+      if (f && !data.forums.some((x) => x.id === f)) throw new Error("404");
+      const topic = id ? await repo.topic(id) : undefined;
+      if (topic && topic.parent !== f) throw new Error("404");
+      const page = f
+        ? await repo.page(id ? "posts" : "topics", id || f, after)
+        : { entries: [] };
+      if (active) setScreen({ data, page, topic });
+    }
+    load().catch((e) => {
+      if (active) fail(message(e));
+    });
+    return () => {
+      active = false;
+    };
+  }, [revision, repo, f, id, after]);
+  function refresh(): void {
+    setScreen(undefined);
+    fail("");
+    reload((v) => v + 1);
+  }
+  function compose(kind: Kind, item?: Entry): void {
+    setDraft({ kind, item });
+    text(item?.body || "");
+    name("");
+    fail("");
+  }
+  async function submit(event: React.FormEvent): Promise<void> {
+    event.preventDefault();
+    if (!draft || saving) return;
+    save(true);
+    fail("");
+    try {
+      if (draft.item) {
+        await repo.update(draft.kind, draft.item, body);
+        setDraft(undefined);
+        refresh();
+      } else {
+        const created = await repo.create(draft.kind, id || f, body, title);
+        const target = id
+          ? link(
+              f,
+              id,
+              screen?.page.entries.length === size ? created - 1 : after,
+            )
+          : link(f, created);
+        setDraft(undefined);
+        if (target === hash) refresh();
+        else location.hash = target;
+      }
+    } catch (e) {
+      fail(message(e as Error));
+    } finally {
+      save(false);
+    }
+  }
+  const data = screen?.data;
+  const forum = data?.forums.find((x) => x.id === f);
+  const page = screen?.page;
+  const topic = screen?.topic;
+  const matches =
+    data?.forums.filter(
+      (x) =>
+        (x.title + " " + x.description + " " + x.category)
+          .toLowerCase()
+          .indexOf(query.trim().toLowerCase()) >= 0,
+    ) || [];
+  const categories = matches
+    .map((x) => x.category)
+    .filter((x, i, a) => a.indexOf(x) === i);
+  function post(item: Entry, kind: Kind): React.ReactElement {
+    return (
+      <article key={kind + item.id}>
+        <header>
+          <i>{initials(item.author)}</i>
+          <strong>{item.author}</strong>
+          <time>
+            {stamp(item.created)}{" "}
+            {item.modified !== item.created
+              ? t("· edited", "· bearbeitet")
+              : ""}
+          </time>
+          {data?.edit && item.owner === data.user && !draft && (
+            <Button onClick={() => compose(kind, item)}>
+              {t("Edit", "Bearbeiten")}
+            </Button>
+          )}
+        </header>
+        <p>{item.body}</p>
+      </article>
+    );
+  }
+  return (
+    <div className={css.board} lang={german ? "de" : "en"}>
+      <header>
+        <a href={home} className={css.logo}>
+          <b aria-hidden="true">◫</b> SPFxBB
+        </a>
+        {demo && (
+          <small>
+            MOCK ·{" "}
+            {data?.write === false
+              ? t("Reader", "Leser")
+              : t("Local demo", "Lokale Demo")}
+          </small>
+        )}
+        {data && <i title={data.name}>{initials(data.name)}</i>}
+      </header>
+      {f > 0 && (
+        <nav>
+          <a href={home}>{t("Forums", "Foren")}</a> /{" "}
+          <a href={link(f)}>{forum?.title}</a>
+          {id > 0 && " / " + t("Topic", "Thema")}
+        </nav>
+      )}
+      {!screen && !failure && <p role="status">{t("Loading…", "Laden…")}</p>}
+      {screen && (
+        <>
+          <section className={css.heading}>
+            <div>
+              <h2>
+                {topic?.title ||
+                  forum?.title ||
+                  t("Community forums", "Community-Foren")}
+              </h2>
+              {!topic && (
+                <span>
+                  {forum?.description ||
+                    t(
+                      "Browse discussions by forum.",
+                      "Diskussionen nach Forum durchsuchen.",
+                    )}
+                </span>
+              )}
+            </div>
+            {!f ? (
+              <input
+                type="search"
+                aria-label={t("Find a forum", "Forum suchen")}
+                placeholder={t("Find a forum…", "Forum suchen…")}
+                value={query}
+                onChange={(e) => filter(e.target.value)}
+              />
+            ) : (
+              data?.write &&
+              !draft && (
+                <Button
+                  className={css.primary}
+                  onClick={() => compose(id ? "posts" : "topics")}
+                >
+                  {id ? t("Reply", "Antworten") : t("New topic", "Neues Thema")}
+                </Button>
+              )
+            )}
+          </section>
+          {!f &&
+            categories.map((category) => (
+              <section key={category}>
+                <h3>{category}</h3>
+                {matches
+                  .filter((x) => x.category === category)
+                  .map((x) => (
+                    <a className={css.row} key={x.id} href={link(x.id)}>
+                      <b aria-hidden="true">
+                        <svg
+                          width="22"
+                          height="22"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.7"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M4 4h16v13H9l-5 4zM8 9h8M8 12h5" />
+                        </svg>
+                      </b>
+                      <div>
+                        <strong>{x.title}</strong>
+                        <span>{x.description}</span>
+                      </div>
+                      <em>›</em>
+                    </a>
+                  ))}
+              </section>
+            ))}
+          {!f && !matches.length && (
+            <p>{t("No matching forums.", "Keine passenden Foren.")}</p>
+          )}
+          {draft && (
+            <form onSubmit={submit}>
+              <h3>
+                {draft.item
+                  ? t("Edit post", "Beitrag bearbeiten")
+                  : id
+                    ? t("Your reply", "Deine Antwort")
+                    : t("New topic", "Neues Thema")}
+              </h3>
+              {!draft.item && !id && (
+                <label>
+                  {t("Title", "Titel")}
+                  <input
+                    autoFocus
+                    required
+                    maxLength={180}
+                    value={title}
+                    onChange={(e) => name(e.target.value)}
+                  />
+                </label>
+              )}
+              <label>
+                {t("Message", "Nachricht")}
+                <textarea
+                  autoFocus={!!id || !!draft.item}
+                  required
+                  maxLength={10000}
+                  rows={5}
+                  value={body}
+                  onChange={(e) => text(e.target.value)}
+                />
+              </label>
+              <Button
+                className={css.primary}
+                type="submit"
+                disabled={
+                  saving ||
+                  !body.trim() ||
+                  (!id && !draft.item && !title.trim())
+                }
+              >
+                {draft.item
+                  ? t("Save", "Speichern")
+                  : t("Publish", "Veröffentlichen")}
+              </Button>
+              <Button
+                type="button"
+                disabled={saving}
+                onClick={() => {
+                  setDraft(undefined);
+                  fail("");
+                }}
+              >
+                {t("Cancel", "Abbrechen")}
+              </Button>
+            </form>
+          )}
+        </>
+      )}
+      {failure && (
+        <p role="alert">
+          {failure}{" "}
+          {!draft && (
+            <Button onClick={refresh}>{t("Retry", "Erneut versuchen")}</Button>
+          )}
+        </p>
+      )}
+      {topic && post(topic, "topics")}
+      {!!f && page && (
+        <section>
+          <h3>
+            {id
+              ? t("Replies", "Antworten")
+              : t("Topics · newest first", "Themen · neueste zuerst")}
+          </h3>
+          {page.entries.map((item) =>
+            id ? (
+              post(item, "posts")
+            ) : (
+              <a key={item.id} className={css.row} href={link(f, item.id)}>
+                <i>{initials(item.author)}</i>
+                <div>
+                  <strong>{item.title}</strong>
+                  <span>
+                    {item.author} · {stamp(item.created)}
+                  </span>
+                </div>
+                <em>›</em>
+              </a>
+            ),
+          )}
+          {!page.entries.length && (
+            <p>
+              {id
+                ? t("No replies yet.", "Noch keine Antworten.")
+                : t("No topics yet.", "Noch keine Themen.")}
+            </p>
+          )}
+        </section>
+      )}
+      <footer>
+        {after > 0 && (
+          <a href={link(f, id)}>{t("First page", "Erste Seite")}</a>
+        )}
+        {page?.next && (
+          <a href={link(f, id, page.next)}>{t("Next page →", "Weiter →")}</a>
+        )}
+      </footer>
+    </div>
+  );
+}
