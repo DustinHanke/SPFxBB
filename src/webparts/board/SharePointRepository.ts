@@ -617,7 +617,7 @@ export class SharePointRepository implements Repository {
     };
   }
   public async resolve(report: Report, disposition:ReportDisposition="reviewed"): Promise<void> {
-    if(!["reviewed","dismissed","actioned","reopen"].includes(disposition))throw Error("Invalid disposition");
+    if(["reviewed","dismissed","actioned","reopen"].indexOf(disposition)<0)throw Error("Invalid disposition");
     if (!report.version || report.version === "*") throw new Error("412");
     await this.request(
       list("BBReports") + "/items(" + key(report.id) + ")",
