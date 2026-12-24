@@ -1,12 +1,16 @@
 # SPFxBB
 
-Classic discussion forums for SharePoint Online. **1.4.0 · shared-audience edition**
+Classic discussion forums for SharePoint Online. **2.0.0 · shared-audience edition**
 
 Use a modern SharePoint page to host persistent discussions. Each forum groups related topics, replies and accepted answers. The web part uses the current user's SharePoint connection. No separate registration, hosted API, Graph permissions or external database is required for this edition.
 
 ![SPFxBB showing activity and last posts by forum](docs/board.png)
 
 **Upgrading from 1.0?** Read the [upgrade and rollback guide](docs/UPGRADE.md). Owners can inspect the schema at `#bb/diagnostics` even if a list is missing. Open **History** on any post to compare revisions. The demo simulates these features and uses direct search.
+
+## 2.0 Core walkthrough
+
+Open **Knowledge → Read solution** in the English demo to see a generated article with a linked source. Use **Export article** to save a text copy. In a new topic, choose **Question**, include a hashtag and check related discussions before posting. Choose **Poll** for a public yes/no/abstain vote. The board keeps its shared audience and uses the existing 1.1 schema. See the [version notes and pilot checklist](docs/CORE-2.md) for limits and behavior.
 
 ## Try a conversation
 
@@ -47,7 +51,7 @@ Set CHROMIUM_PATH to use a local Chromium executable. Heft produces sharepoint/s
 
 ## Architecture and boundaries
 
-The 1.2 interface uses Fluent UI React v9 and Fluent System Icons. FluentProvider follows the SharePoint theme via ThemeProvider.tryGetThemeV2(). In the standalone demo the system preference selects the light or dark theme. The forum layout adapts to the width of the hosting section. The file picker uses a hidden native input behind a Fluent button. No list schema changes are required for an upgrade from 1.1.1.
+The interface uses Fluent UI React v9 and Fluent System Icons. FluentProvider follows the SharePoint theme via ThemeProvider.tryGetThemeV2(). In the standalone demo the system preference selects the light or dark theme. The forum layout adapts to the width of the hosting section. The file picker uses a hidden native input behind a Fluent button. No list schema changes are required for an upgrade from 1.1.1.
 
 SPFx 1.24.2 mounts React 18.3.1. The web part injects SharePointRepository with SPHttpClient and the current web URL. The standalone demo injects MockRepository. There is no fallback to mock data in the web part.
 

@@ -151,7 +151,13 @@ function seed(): Database {
     "Quick tip for sharing a Teams message",
     "Open the message menu and choose Copy link. Recipients still need access to the conversation.",
   );
-  return { topics, posts };
+  return {
+    topics,
+    posts,
+    controls: [
+      { topic: 14, target: "answer", value: "2", id: 1, user: 1, version: "1" },
+    ],
+  };
 }
 export class MockRepository implements Repository {
   public async canDiagnose(): Promise<boolean> {
@@ -295,6 +301,9 @@ export class MockRepository implements Repository {
     row.modified = new Date().toISOString();
     row.version = String(Number(row.version) + 1);
     localStorage.setItem(key, JSON.stringify(db));
+  }
+  public async posts(ids: number[]): Promise<Entry[]> {
+    return this.read().posts.filter((x) => ids.indexOf(x.id) >= 0);
   }
   public async topics(ids: number[]): Promise<Entry[]> {
     return this.read().topics.filter((x) => ids.indexOf(x.id) >= 0);

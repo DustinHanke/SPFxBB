@@ -317,6 +317,9 @@ export class SharePointRepository implements Repository {
       version,
     );
   }
+  public async posts(ids: number[]): Promise<Entry[]> {
+    return this.byIds("posts", ids);
+  }
   public async topics(ids: number[]): Promise<Entry[]> {
     return this.byIds("topics", ids);
   }

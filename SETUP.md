@@ -1,4 +1,4 @@
-# SPFxBB 1.4.0 pilot setup
+# SPFxBB 2.0.0 pilot setup
 
 Start in a dedicated, owner-only SharePoint Online test web. Use non-sensitive data. All board instances in a web share the same lists. Keep the web private until permissions have been verified.
 
@@ -43,7 +43,7 @@ Owners need full control including access to all reports. Validate actual permis
 
 ## 3. Deploy or upgrade
 
-1. Build with Node 24, `npm ci` and `npm run build`. Alternatively use the matching 1.4.0 package.
+1. Build with Node 24, `npm ci` and `npm run build`. Alternatively use the matching 2.0.0 package.
 2. Upload the .sppkg to the test App Catalog. Limit installation to the pilot site, install or upgrade the app there, then add SPFxBB to one modern page. The package retains its original solution and web part IDs. Upgrading from 0.1 or 0.2 requires the new lists and library before activation.
 3. As owner open Manage and add a forum. Alternatively create a BBForums row with Title “Welcome”, BBCategory “Community” and BBText “Introduce yourself”. Publish the pilot page to its test audience.
 4. For rollback remove the web part and restore the prior package or uninstall the pilot app. Lists and files persist. Keep a backup of data and prior packages. No destructive data migration is included.

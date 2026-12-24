@@ -1,3 +1,5 @@
+import { Knowledge, Similar } from "./Knowledge";
+import { BookOpenRegular } from "@fluentui/react-icons";
 import { Digest, Share } from "./Digest";
 import { CalendarRegular } from "@fluentui/react-icons";
 import { People, TopicOptions, topicName, prefix } from "./CommunityHub";
@@ -224,7 +226,11 @@ function View({
           .catch(() => {
             if (active) {
               setSnapshot(undefined);
-              if (hash === "#bb/people" || hash === "#bb/digest")
+              if (
+                hash === "#bb/people" ||
+                hash === "#bb/digest" ||
+                hash === "#bb/knowledge"
+              )
                 fail(t("Activity unavailable", "Aktivität nicht verfügbar"));
             }
           });
@@ -462,7 +468,7 @@ function View({
   return (
     <FileSource.Provider value={repo}>
       <div
-        data-spfxbb="1.4"
+        data-spfxbb="2.0"
         data-theme={dark === undefined ? undefined : dark ? "dark" : "light"}
         className={css.board}
         lang={german ? "de" : "en"}
@@ -511,6 +517,13 @@ function View({
               >
                 <CalendarRegular />
                 {t("Digest", "Rückblick")}
+              </Link>
+              <Link
+                href="#bb/knowledge"
+                aria-current={hash === "#bb/knowledge" ? "page" : undefined}
+              >
+                <BookOpenRegular />
+                {t("Knowledge", "Wissen")}
               </Link>
               {data?.admin && (
                 <Link
@@ -570,7 +583,13 @@ function View({
             <SkeletonItem size={64} />
           </Skeleton>
         )}
-        {ctx && (hash === "#bb/people" || hash === "#bb/digest") ? (
+        {ctx && hash === "#bb/knowledge" ? (
+          snapshot ? (
+            <Knowledge ctx={ctx} s={snapshot} />
+          ) : (
+            !failure && <p role="status">{t("Loading…", "Laden…")}</p>
+          )
+        ) : ctx && (hash === "#bb/people" || hash === "#bb/digest") ? (
           snapshot ? (
             hash === "#bb/people" ? (
               <People ctx={ctx} s={snapshot} />
@@ -737,7 +756,17 @@ function View({
                         : t("New topic", "Neues Thema")}
                   </Subtitle2>
                   {!draft.item && !id && (
-                    <TopicOptions title={title} name={name} t={t} />
+                    <>
+                      <TopicOptions title={title} name={name} t={t} />
+                      {snapshot && (
+                        <Similar
+                          title={title}
+                          topics={snapshot.topics}
+                          forum={f}
+                          t={t}
+                        />
+                      )}
+                    </>
                   )}
                   <fieldset disabled={saving || uploading}>
                     <Editor

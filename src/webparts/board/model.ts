@@ -41,6 +41,7 @@ export interface Repository {
   download?(name: string): Promise<Blob>;
 
   scan(cursor?: Cursor): Promise<SearchPage>;
+  posts(ids: number[]): Promise<Entry[]>;
   topics(ids: number[]): Promise<Entry[]>;
   signals(topic: number, control: boolean): Promise<SignalPage>;
   signal(
