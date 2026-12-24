@@ -7,6 +7,7 @@ declare global {
 }
 for (const theme of ["light", "dark"] as const) {
   test("mobile axe scan · " + theme, async ({ page }) => {
+    test.setTimeout(90000); // Eleven independent page scans on slower CI workers.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ colorScheme: theme });
     for (const [route, selector] of [
