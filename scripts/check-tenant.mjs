@@ -37,7 +37,7 @@ try {
       " in the browser. The test only reads configuration.",
   );
   await page.goto(url.href, { waitUntil: "domcontentloaded" });
-  const board = page.locator('[data-spfxbb="1.1"]');
+  const board = page.locator('[data-spfxbb="1.2"]');
   await board.locator("h2").first().waitFor({ timeout: 180000 });
   assert.equal(new URL(page.url()).origin, url.origin);
   assert.equal(await board.locator('select[aria-label*="Demo"]').count(), 0);

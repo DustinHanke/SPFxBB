@@ -1,3 +1,16 @@
+import { HistoryRegular } from "@fluentui/react-icons";
+import {
+  Button,
+  Field,
+  Select,
+  MessageBar,
+  MessageBarBody,
+  Accordion,
+  AccordionItem,
+  AccordionHeader,
+  AccordionPanel,
+  Subtitle2,
+} from "@fluentui/react-components";
 import * as React from "react";
 import { HistoryPage, Kind, Repository, Entry } from "./model";
 import { Translate } from "./Editor";
@@ -89,30 +102,45 @@ export function PostHistory({
     select: (n: number) => void,
   ): React.ReactElement {
     return (
-      <label>
-        {label}
-        <select value={value} onChange={(e) => select(Number(e.target.value))}>
+      <Field label={label}>
+        <Select
+          value={String(value)}
+          onChange={(e) => select(Number(e.target.value))}
+        >
           {rows.map((r, i) => (
             <option key={i} value={i}>
               {r.label} · {r.editor} · {stamp(r.modified)}
             </option>
           ))}
-        </select>
-      </label>
+        </Select>
+      </Field>
     );
   }
   return (
     <div className={css.history}>
-      <button type="button" aria-expanded={open} onClick={() => toggle(!open)}>
+      <Button
+        size="small"
+        appearance="subtle"
+        icon={<HistoryRegular />}
+        type="button"
+        aria-expanded={open}
+        onClick={() => toggle(!open)}
+      >
         {t("History", "Verlauf")}
-      </button>
+      </Button>
       {open && (
         <section>
-          <h3>{t("Version history", "Versionsverlauf")}</h3>
+          <Subtitle2 as="h3" block>
+            {t("Version history", "Versionsverlauf")}
+          </Subtitle2>
           {error ? (
-            <p role="alert">{error}</p>
+            <MessageBar role="alert" intent="error">
+              <MessageBarBody>{error}</MessageBarBody>
+            </MessageBar>
           ) : !page ? (
-            <p role="status">{t("Loading…", "Laden…")}</p>
+            <MessageBar role="status" intent="info">
+              <MessageBarBody>{t("Loading…", "Laden…")}</MessageBarBody>
+            </MessageBar>
           ) : !rows.length ? (
             <p>{t("No versions available.", "Keine Versionen verfügbar.")}</p>
           ) : (
@@ -153,10 +181,16 @@ export function PostHistory({
                 </>
               )}
               {rows[to] && (
-                <details>
-                  <summary>{t("Full text", "Volltext")}</summary>
-                  <pre>{rows[to].text}</pre>
-                </details>
+                <Accordion collapsible>
+                  <AccordionItem value="expand">
+                    <AccordionHeader>
+                      {t("Full text", "Volltext")}
+                    </AccordionHeader>
+                    <AccordionPanel>
+                      <pre>{rows[to].text}</pre>
+                    </AccordionPanel>
+                  </AccordionItem>
+                </Accordion>
               )}
             </>
           )}

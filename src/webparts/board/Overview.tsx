@@ -1,3 +1,4 @@
+import { Badge, Link } from "@fluentui/react-components";
 import * as React from "react";
 import { Snapshot, activity, unread, marker } from "./activity";
 import { Translate } from "./Editor";
@@ -30,7 +31,9 @@ export function Stats({
           {stat &&
             (!snapshot.partial || stat.last !== stat.topic) &&
             unread(marker(scope, user, topic), stat) && (
-              <small className={css.unread}>{t("Unread", "Ungelesen")}</small>
+              <Badge color="brand" appearance="tint" className={css.unread}>
+                {t("Unread", "Ungelesen")}
+              </Badge>
             )}
           <div>
             <strong>{count(stat ? stat.posts - 1 : 0)}</strong>
@@ -68,7 +71,7 @@ export function Stats({
               {topic ? (
                 stat.last.author
               ) : (
-                <a
+                <Link
                   href={
                     "#bb/" +
                     forum +
@@ -80,7 +83,7 @@ export function Stats({
                   }
                 >
                   {stat.topic.title}
-                </a>
+                </Link>
               )}
             </strong>
             <span>

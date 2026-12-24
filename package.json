@@ -1,6 +1,6 @@
 {
   "name": "spfx-bb",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "engines": {
     "node": "24.x"
@@ -16,7 +16,9 @@
     "tenant": "node scripts/check-tenant.mjs"
   },
   "dependencies": {
-    "@fluentui/react-button": "9.6.1",
+    "@fluentui/react-components": "9.75.3",
+    "@fluentui/react-icons": "2.0.348",
+    "@microsoft/sp-component-base": "1.24.2",
     "@microsoft/sp-core-library": "1.24.2",
     "@microsoft/sp-http": "1.24.2",
     "@microsoft/sp-webpart-base": "1.24.2",

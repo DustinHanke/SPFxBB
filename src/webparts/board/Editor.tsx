@@ -1,3 +1,19 @@
+import {
+  TextBoldRegular,
+  TextItalicRegular,
+  TextHeader1Regular,
+  TextBulletListLtrRegular,
+  TextQuoteRegular,
+  CodeRegular,
+  LinkRegular,
+} from "@fluentui/react-icons";
+import {
+  Link,
+  Field,
+  Textarea,
+  Toolbar,
+  ToolbarButton,
+} from "@fluentui/react-components";
 import { LocalFile } from "./Files";
 import * as React from "react";
 import Markdown from "react-markdown";
@@ -33,9 +49,9 @@ export function Message({ body }: { body: string }): React.ReactElement {
             ) ? (
               <LocalFile name={href.split("/").pop()!}>{children}</LocalFile>
             ) : href && /^https?:\/\//i.test(href) ? (
-              <a href={href} target="_blank" rel="noopener noreferrer">
+              <Link href={href} target="_blank" rel="noopener noreferrer">
                 {children}
-              </a>
+              </Link>
             ) : (
               <>{children}</>
             ),
@@ -67,14 +83,23 @@ export function Editor({
     }
   }, [body]);
   const [preview, show] = React.useState(false);
+  const icons = [
+    <TextBoldRegular />,
+    <TextItalicRegular />,
+    <TextHeader1Regular />,
+    <TextBulletListLtrRegular />,
+    <TextQuoteRegular />,
+    <CodeRegular />,
+    <LinkRegular />,
+  ];
   const actions = [
-    [t("Bold", "Fett"), "B", "**", "**"],
-    [t("Italic", "Kursiv"), "I", "*", "*"],
-    [t("Heading", "Überschrift"), "H", "#### ", ""],
-    [t("List", "Liste"), "•", "- ", ""],
-    [t("Quote", "Zitat"), "❝", "> ", ""],
-    ["Code", "</>", "~~~\n", "\n~~~"],
-    ["Link", "↗", "[", "](https://example.com)"],
+    [t("Bold", "Fett"), "**", "**"],
+    [t("Italic", "Kursiv"), "*", "*"],
+    [t("Heading", "Überschrift"), "#### ", ""],
+    [t("List", "Liste"), "- ", ""],
+    [t("Quote", "Zitat"), "> ", ""],
+    ["Code", "~~~\n", "\n~~~"],
+    ["Link", "[", "](https://example.com)"],
   ];
   function insert(label: string, prefix: string, suffix: string): void {
     const el = area.current;
@@ -94,33 +119,34 @@ export function Editor({
   }
   return (
     <>
-      <div className={css.tools}>
-        {actions.map(([label, icon, prefix, suffix]) => (
-          <button
+      <Toolbar
+        aria-label={t("Formatting", "Formatierung")}
+        className={css.tools}
+      >
+        {actions.map(([label, prefix, suffix], i) => (
+          <ToolbarButton
             type="button"
             disabled={preview}
             title={label}
             aria-label={label}
             key={label}
             onClick={() => insert(label, prefix, suffix)}
-          >
-            {icon}
-          </button>
+            icon={icons[i]}
+          />
         ))}
-        <button
+        <ToolbarButton
           type="button"
           onClick={() => show(!preview)}
           aria-pressed={preview}
         >
           {preview ? t("Write", "Schreiben") : t("Preview", "Vorschau")}
-        </button>
-      </div>
+        </ToolbarButton>
+      </Toolbar>
       {preview ? (
         <Message body={body} />
       ) : (
-        <label>
-          {t("Message", "Nachricht")}
-          <textarea
+        <Field label={t("Message", "Nachricht")}>
+          <Textarea
             ref={area}
             autoFocus={focus}
             required
@@ -129,7 +155,7 @@ export function Editor({
             value={body}
             onChange={(e) => text(e.target.value)}
           />
-        </label>
+        </Field>
       )}
       <small className={css.counter}>Markdown · {body.length} / 10,000</small>
     </>

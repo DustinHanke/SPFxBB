@@ -1,3 +1,13 @@
+import { AttachRegular } from "@fluentui/react-icons";
+import {
+  Button,
+  MessageBar,
+  MessageBarBody,
+  Accordion,
+  AccordionItem,
+  AccordionHeader,
+  AccordionPanel,
+} from "@fluentui/react-components";
 import * as React from "react";
 import { Repository } from "./model";
 import { Translate } from "./Editor";
@@ -31,14 +41,14 @@ export function LocalFile({
     }
   }
   return (
-    <button
+    <Button
       type="button"
       disabled={!repo?.download || failed}
       onClick={download}
     >
       {children}
       {failed ? " (unavailable)" : ""}
-    </button>
+    </Button>
   );
 }
 export function Upload({
@@ -75,33 +85,54 @@ export function Upload({
       setBusy(false);
     }
   }
+  const file = React.useRef<HTMLInputElement>(null);
   return (
-    <details className={css.upload}>
-      <summary>{t("Attach file", "Datei anhängen")}</summary>
-      <small>
-        {t(
-          "PDF, PNG or JPEG up to 5 MB. Files are saved immediately and remain if you cancel.",
-          "PDF, PNG oder JPEG bis 5 MB. Dateien werden sofort gespeichert und bleiben bei Abbruch erhalten.",
-        )}
-      </small>
-      <input
-        aria-label={t("Choose attachment", "Anhang auswählen")}
-        type="file"
-        accept=".pdf,.png,.jpeg,.jpg"
-        disabled={busy || body.length > 9000}
-        onChange={add}
-      />
-      {busy && (
-        <span role="status">{t("Uploading…", "Wird hochgeladen…")}</span>
-      )}
-      {error && (
-        <span role="alert">
-          {t(
-            "Could not attach file. Check size, format and access.",
-            "Anhang fehlgeschlagen. Größe, Format und Zugriff prüfen.",
+    <Accordion collapsible className={css.upload}>
+      <AccordionItem value="expand">
+        <AccordionHeader>{t("Attach file", "Datei anhängen")}</AccordionHeader>
+        <AccordionPanel>
+          <small>
+            {t(
+              "PDF, PNG or JPEG up to 5 MB. Files are saved immediately and remain if you cancel.",
+              "PDF, PNG oder JPEG bis 5 MB. Dateien werden sofort gespeichert und bleiben bei Abbruch erhalten.",
+            )}
+          </small>
+          <Button
+            type="button"
+            icon={<AttachRegular />}
+            disabled={busy || body.length > 9000}
+            onClick={() => file.current?.click()}
+          >
+            {t("Choose attachment", "Anhang auswählen")}
+          </Button>
+          <input
+            hidden
+            ref={file}
+            aria-label={t("Choose attachment", "Anhang auswählen")}
+            type="file"
+            accept=".pdf,.png,.jpeg,.jpg"
+            disabled={busy || body.length > 9000}
+            onChange={add}
+          />
+          {busy && (
+            <MessageBar role="status" intent="info">
+              <MessageBarBody>
+                {t("Uploading…", "Wird hochgeladen…")}
+              </MessageBarBody>
+            </MessageBar>
           )}
-        </span>
-      )}
-    </details>
+          {error && (
+            <MessageBar role="alert" intent="error">
+              <MessageBarBody>
+                {t(
+                  "Could not attach file. Check size, format and access.",
+                  "Anhang fehlgeschlagen. Größe, Format und Zugriff prüfen.",
+                )}
+              </MessageBarBody>
+            </MessageBar>
+          )}
+        </AccordionPanel>
+      </AccordionItem>
+    </Accordion>
   );
 }

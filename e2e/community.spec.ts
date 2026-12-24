@@ -15,7 +15,7 @@ test("persists favorites, following and one reaction per user", async ({
   page,
 }) => {
   await page.goto("/?lang=en#bb/1/12");
-  await page.getByRole("button", { name: "☆ Save topic" }).click();
+  await page.getByRole("button", { name: "Save topic" }).click();
   await page.getByRole("button", { name: "Follow", exact: true }).click();
   const post = page.getByRole("article").first();
   await post.getByText("Thanks · 0").click();
@@ -53,7 +53,7 @@ test("admin pins, accepts answers and adds a forum", async ({ page }) => {
   await page.getByText("Pin topic", { exact: true }).click();
   await expect(page.getByText("Unpin", { exact: true })).toBeVisible();
   await page.getByText("Accept answer", { exact: true }).click();
-  await expect(page.getByText("✓ Accepted answer")).toBeVisible();
+  await expect(page.getByText("Accepted answer")).toBeVisible();
   await page
     .getByRole("navigation", { name: "Breadcrumb" })
     .getByText("Welcome & introductions")
@@ -66,7 +66,7 @@ test("admin pins, accepts answers and adds a forum", async ({ page }) => {
   await page.getByText("Create forum").click();
   await expect(page.getByText("Pilot group")).toBeVisible();
   await page.goto("/?lang=en#bb/1/12");
-  await expect(page.getByText("✓ Accepted answer")).toBeVisible();
+  await expect(page.getByText("Accepted answer")).toBeVisible();
   await expect(page.getByRole("button", { name: "Unpin" })).toHaveCount(0);
 });
 test("reader sees no write tools", async ({ page }) => {

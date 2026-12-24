@@ -1,3 +1,4 @@
+import { Link } from "@fluentui/react-components";
 import * as React from "react";
 import { Snapshot } from "./activity";
 import { Repository, Entry } from "./model";
@@ -61,7 +62,7 @@ export function Author({
         if (!parent) return null;
         return (
           <span key={i}>
-            <a
+            <Link
               href={
                 "#bb/" +
                 parent.parent +
@@ -71,7 +72,7 @@ export function Author({
               }
             >
               {parent.title}
-            </a>{" "}
+            </Link>{" "}
             · {stamp(x.created)}
           </span>
         );

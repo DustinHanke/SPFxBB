@@ -1,3 +1,14 @@
+import { FlagRegular } from "@fluentui/react-icons";
+import {
+  Button,
+  Link,
+  Field,
+  Textarea,
+  MessageBar,
+  MessageBarBody,
+  Card,
+  Subtitle2,
+} from "@fluentui/react-components";
 import * as React from "react";
 import { Context } from "./Discover";
 import { Report, ReportPage, Entry } from "./model";
@@ -26,32 +37,45 @@ export function Flag({
   }
   if (state === "sent")
     return (
-      <small role="status">{t("Report submitted", "Meldung gesendet")}</small>
+      <MessageBar role="status" intent="info">
+        <MessageBarBody>
+          {t("Report submitted", "Meldung gesendet")}
+        </MessageBarBody>
+      </MessageBar>
     );
   if (state === "idle")
     return (
-      <button className={css.flag} onClick={() => set("form")}>
+      <Button
+        size="small"
+        appearance="subtle"
+        icon={<FlagRegular />}
+        className={css.flag}
+        onClick={() => set("form")}
+      >
         {t("Report", "Melden")}
-      </button>
+      </Button>
     );
   return (
     <form onSubmit={send}>
-      <label>
-        {t("Reason for reporting", "Grund der Meldung")}
-        <textarea required name="reason" maxLength={500} />
-      </label>
-      <button disabled={state === "sending"} className={css.primary}>
+      <Field label={t("Reason for reporting", "Grund der Meldung")}>
+        <Textarea required name="reason" maxLength={500} />
+      </Field>
+      <Button type="submit" disabled={state === "sending"} appearance="primary">
         {t("Send report", "Meldung senden")}
-      </button>
-      <button
+      </Button>
+      <Button
         disabled={state === "sending"}
         type="button"
         onClick={() => set("idle")}
       >
         {t("Cancel", "Abbrechen")}
-      </button>
+      </Button>
       {state === "error" && (
-        <p role="alert">{t("Report failed", "Meldung fehlgeschlagen")}</p>
+        <MessageBar role="alert" intent="error">
+          <MessageBarBody>
+            {t("Report failed", "Meldung fehlgeschlagen")}
+          </MessageBarBody>
+        </MessageBar>
       )}
     </form>
   );
@@ -103,64 +127,70 @@ export function Queue({ ctx }: { ctx: Context }): React.ReactElement {
   }
   return (
     <section>
-      <h3>{t("Moderation reports", "Meldungen")}</h3>
+      <Subtitle2 as="h3" block>
+        {t("Moderation reports", "Meldungen")}
+      </Subtitle2>
       {failed && (
-        <p role="alert">
-          {t(
-            "Unable to access reports.",
-            "Zugriff auf Meldungen fehlgeschlagen.",
-          )}{" "}
-          <button onClick={() => reload((x) => x + 1)}>
-            {t("Reload", "Neu laden")}
-          </button>
-        </p>
+        <MessageBar role="alert" intent="error">
+          <MessageBarBody>
+            {t(
+              "Unable to access reports.",
+              "Zugriff auf Meldungen fehlgeschlagen.",
+            )}{" "}
+            <Button onClick={() => reload((x) => x + 1)}>
+              {t("Reload", "Neu laden")}
+            </Button>
+          </MessageBarBody>
+        </MessageBar>
       )}
       {page && !page.rows.length && <p>{t("No reports", "Keine Meldungen")}</p>}
       {page?.rows.map((row) => {
         const topic = topics.find((x) => x.id === row.topic);
         return (
           <article key={row.id}>
-            <header>
-              {topic ? (
-                <a
-                  href={
-                    "#bb/" +
-                    topic.parent +
-                    "/" +
-                    topic.id +
-                    (row.reply ? "/" + (row.reply - 1) : "")
-                  }
-                >
-                  {topic.title}
-                </a>
-              ) : (
-                t("Unavailable", "Nicht verfügbar")
-              )}
-              <time>
-                {row.author} · {stamp(row.created)}
-              </time>
-              {row.closed ? (
-                <small>{t("Reviewed", "Geprüft")}</small>
-              ) : (
-                <button disabled={busy} onClick={() => resolve(row)}>
-                  {t("Mark reviewed", "Als geprüft markieren")}
-                </button>
-              )}
-            </header>
-            <p>{row.reason}</p>
+            <Card appearance="outline">
+              <header>
+                {topic ? (
+                  <Link
+                    href={
+                      "#bb/" +
+                      topic.parent +
+                      "/" +
+                      topic.id +
+                      (row.reply ? "/" + (row.reply - 1) : "")
+                    }
+                  >
+                    {topic.title}
+                  </Link>
+                ) : (
+                  t("Unavailable", "Nicht verfügbar")
+                )}
+                <time>
+                  {row.author} · {stamp(row.created)}
+                </time>
+                {row.closed ? (
+                  <small>{t("Reviewed", "Geprüft")}</small>
+                ) : (
+                  <Button disabled={busy} onClick={() => resolve(row)}>
+                    {t("Mark reviewed", "Als geprüft markieren")}
+                  </Button>
+                )}
+              </header>
+              <p>{row.reason}</p>
+            </Card>
           </article>
         );
       })}
       <footer>
         {before && (
-          <button onClick={() => move(undefined)}>
+          <Button onClick={() => move(undefined)}>
             {t("Most recent", "Neueste")}
-          </button>
+          </Button>
         )}
         {page?.next && (
-          <button onClick={() => move(page.next)}>
+          <Button onClick={() => move(page.next)}>
             {t("Older", "Ältere")}
-          </button>
+          </Button>
         )}
       </footer>
     </section>

@@ -1,6 +1,6 @@
 # SPFxBB
 
-Classic discussion forums for SharePoint Online. **1.1.1 · shared-audience edition**
+Classic discussion forums for SharePoint Online. **1.2.0 · shared-audience edition**
 
 Use a modern SharePoint page to host persistent discussions. Each forum groups related topics, replies and accepted answers. The web part uses the current user's SharePoint connection. No separate registration, hosted API, Graph permissions or external database is required for this edition.
 
@@ -46,6 +46,8 @@ npm run build
 Set CHROMIUM_PATH to use a local Chromium executable. Heft produces sharepoint/solution/spfx-bb.sppkg. See [installation, upgrade and acceptance checks](SETUP.md) before deploying. The package does not create its own lists. The PowerShell script provisions the schema. Assign and verify permissions separately.
 
 ## Architecture and boundaries
+
+The 1.2 interface uses Fluent UI React v9 and Fluent System Icons. FluentProvider follows the SharePoint theme via ThemeProvider.tryGetThemeV2(). In the standalone demo the system preference selects the light or dark theme. The forum layout adapts to the width of the hosting section. The file picker uses a hidden native input behind a Fluent button. No list schema changes are required for an upgrade from 1.1.1.
 
 SPFx 1.24.2 mounts React 18.3.1. The web part injects SharePointRepository with SPHttpClient and the current web URL. The standalone demo injects MockRepository. There is no fallback to mock data in the web part.
 

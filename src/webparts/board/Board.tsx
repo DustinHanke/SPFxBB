@@ -1,3 +1,42 @@
+import {
+  TextQuoteRegular,
+  ChatMultipleFilled,
+  ChevronRightRegular,
+  SearchRegular,
+  SettingsRegular,
+  AlertRegular,
+  BookmarkRegular,
+  PulseRegular,
+  EditRegular,
+  ArrowReplyRegular,
+  CheckmarkCircleRegular,
+  ArrowRightRegular,
+  AddRegular,
+} from "@fluentui/react-icons";
+import {
+  SearchBox,
+  Theme,
+  FluentProvider,
+  webLightTheme,
+  webDarkTheme,
+  Avatar,
+  Badge,
+  Button,
+  Link,
+  Field,
+  Input,
+  MessageBar,
+  MessageBarBody,
+  Card,
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbButton,
+  BreadcrumbDivider,
+  Skeleton,
+  SkeletonItem,
+  Title2,
+  Subtitle2,
+} from "@fluentui/react-components";
 import { Diagnostics } from "./Diagnostics";
 import { PostHistory } from "./PostHistory";
 import { Protection } from "./model";
@@ -19,13 +58,14 @@ import { Editor, Message } from "./Editor";
 import { Stats } from "./Overview";
 import { Snapshot, marker, remember } from "./activity";
 import * as React from "react";
-import { Button } from "@fluentui/react-button";
+
 import { BoardData, Entry, Kind, Page, Repository, size } from "./model";
 import css from "./Board.module.scss";
 const { useState, useEffect } = React;
 interface Props {
   repo: Repository;
   demo?: React.ReactNode;
+  theme?: Theme;
   dark?: boolean;
   german: boolean;
 }
@@ -41,13 +81,6 @@ const link = (forum: number, topic = 0, after = 0): string =>
   forum +
   (topic || after ? "/" + topic : "") +
   (after ? "/" + after : "");
-function initials(name: string): string {
-  return name
-    .split(" ")
-    .map((s) => s[0])
-    .join("")
-    .slice(0, 2);
-}
 export function Board(props: Props): React.ReactElement {
   const drafts = React.useRef(
     new Map<string, { title: string; body: string; requestId?: string }>(),
@@ -58,8 +91,27 @@ export function Board(props: Props): React.ReactElement {
     window.addEventListener("hashchange", change);
     return () => window.removeEventListener("hashchange", change);
   }, []);
-  if (hash === "#bb/diagnostics") return <Diagnostics {...props} />;
-  return <View {...props} key={hash} hash={hash} drafts={drafts.current} />;
+  const [systemDark, setSystemDark] = useState(
+    () => window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false,
+  );
+  useEffect(() => {
+    const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+    if (!media) return;
+    const sync = (): void => setSystemDark(media.matches);
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+  const theme =
+    props.theme ?? ((props.dark ?? systemDark) ? webDarkTheme : webLightTheme);
+  return (
+    <FluentProvider theme={theme} lang={props.german ? "de" : "en"}>
+      {hash === "#bb/diagnostics" ? (
+        <Diagnostics {...props} />
+      ) : (
+        <View {...props} key={hash} hash={hash} drafts={drafts.current} />
+      )}
+    </FluentProvider>
+  );
 }
 function View({
   repo,
@@ -313,102 +365,186 @@ function View({
   function post(item: Entry, kind: Kind): React.ReactElement {
     return (
       <article key={kind + item.id}>
-        <header>
-          <i>{initials(item.author)}</i>
-          <a
-            href={"#author-" + item.owner}
-            aria-expanded={profile === kind + item.id}
-            onClick={(e) => {
-              e.preventDefault();
-              setProfile(
-                profile === kind + item.id ? undefined : kind + item.id,
-              );
-            }}
-          >
-            <strong>{item.author}</strong>
-          </a>
-          <time>
-            {stamp(item.created)}{" "}
-            {item.modified !== item.created
-              ? t("· edited", "· bearbeitet")
-              : ""}
-          </time>
-          {data?.write && !draft && (
-            <Button onClick={() => quote(item)}>
-              {t("Quote reply", "Zitieren")}
-            </Button>
+        <Card appearance="outline">
+          <header>
+            <Avatar
+              aria-hidden="true"
+              color="colorful"
+              name={item.author}
+              size={36}
+            />
+            <Link
+              href={"#author-" + item.owner}
+              aria-expanded={profile === kind + item.id}
+              onClick={(e) => {
+                e.preventDefault();
+                setProfile(
+                  profile === kind + item.id ? undefined : kind + item.id,
+                );
+              }}
+            >
+              <strong>{item.author}</strong>
+            </Link>
+            <time>
+              {stamp(item.created)}{" "}
+              {item.modified !== item.created
+                ? t("· edited", "· bearbeitet")
+                : ""}
+            </time>
+            {data?.write && !draft && (
+              <Button
+                appearance="subtle"
+                icon={<TextQuoteRegular />}
+                onClick={() => quote(item)}
+              >
+                {t("Quote reply", "Zitieren")}
+              </Button>
+            )}
+            {data?.edit && item.owner === data.user && !draft && (
+              <Button
+                appearance="subtle"
+                icon={<EditRegular />}
+                onClick={() => compose(kind, item)}
+              >
+                {t("Edit", "Bearbeiten")}
+              </Button>
+            )}
+          </header>
+          {profile === kind + item.id && (
+            <Author item={item} repo={repo} t={t} stamp={stamp} />
           )}
-          {data?.edit && item.owner === data.user && !draft && (
-            <Button onClick={() => compose(kind, item)}>
-              {t("Edit", "Bearbeiten")}
-            </Button>
+          {kind === "posts" && community.answer === item.id && (
+            <Badge
+              icon={<CheckmarkCircleRegular />}
+              color="success"
+              appearance="tint"
+              className={css.solution}
+            >
+              {t("Accepted answer", "Akzeptierte Lösung")}
+            </Badge>
           )}
-        </header>
-        {profile === kind + item.id && (
-          <Author item={item} repo={repo} t={t} stamp={stamp} />
-        )}
-        {kind === "posts" && community.answer === item.id && (
-          <strong className={css.solution}>
-            {t("✓ Accepted answer", "✓ Akzeptierte Lösung")}
-          </strong>
-        )}
-        <Message body={item.body} />
-        <PostHistory key={item.version} {...{ repo, item, kind, t, stamp }} />
-        {community.panel(kind + ":" + item.id)}
-        {ctx && data?.write && !draft && (
-          <Flag ctx={ctx} topic={id} reply={kind === "topics" ? 0 : item.id} />
-        )}
-        <a
-          className={css.permalink}
-          href={link(f, id, kind === "posts" ? item.id - 1 : 0)}
-        >
-          {t("Permalink", "Direktlink")} · #{item.id}
-        </a>
+          <Message body={item.body} />
+          <div className={css.postActions}>
+            <PostHistory
+              key={item.version}
+              {...{ repo, item, kind, t, stamp }}
+            />
+            {community.panel(kind + ":" + item.id)}
+            {ctx && data?.write && !draft && (
+              <Flag
+                ctx={ctx}
+                topic={id}
+                reply={kind === "topics" ? 0 : item.id}
+              />
+            )}
+            <Link
+              className={css.permalink}
+              href={link(f, id, kind === "posts" ? item.id - 1 : 0)}
+            >
+              {t("Permalink", "Direktlink")} · #{item.id}
+            </Link>
+          </div>
+        </Card>
       </article>
     );
   }
   return (
     <FileSource.Provider value={repo}>
       <div
-        data-spfxbb="1.1"
+        data-spfxbb="1.2"
         data-theme={dark === undefined ? undefined : dark ? "dark" : "light"}
         className={css.board}
         lang={german ? "de" : "en"}
       >
-        <header>
-          <a href={home} className={css.logo}>
-            <b aria-hidden="true">◫</b> SPFxBB
-          </a>
+        <header className={css.top}>
+          <Link href={home} className={css.logo}>
+            <ChatMultipleFilled fontSize={28} /> SPFxBB
+          </Link>
           {ctx && (
             <nav
               className={css.mainNav}
               aria-label={t("Community", "Community")}
             >
-              <a href="#bb/search">{t("Search", "Suche")}</a>
-              <a href="#bb/saved">{t("Saved", "Favoriten")}</a>
-              <a href="#bb/watch">
+              <Link
+                aria-current={hash === "#bb/search" ? "page" : undefined}
+                href="#bb/search"
+              >
+                <SearchRegular fontSize={18} />
+                {t("Search", "Suche")}
+              </Link>
+              <Link
+                aria-current={hash === "#bb/saved" ? "page" : undefined}
+                href="#bb/saved"
+              >
+                <BookmarkRegular fontSize={18} />
+                {t("Saved", "Favoriten")}
+              </Link>
+              <Link
+                aria-current={hash === "#bb/watch" ? "page" : undefined}
+                href="#bb/watch"
+              >
+                <AlertRegular fontSize={18} />
                 {t("Following", "Abonnements")}
                 {pending > 0 ? " (" + pending + ")" : ""}
-              </a>
+              </Link>
               {data?.admin && (
-                <a href="#bb/setup">{t("Manage", "Verwalten")}</a>
+                <Link
+                  aria-current={hash === "#bb/setup" ? "page" : undefined}
+                  href="#bb/setup"
+                >
+                  <SettingsRegular fontSize={18} />
+                  {t("Manage", "Verwalten")}
+                </Link>
+              )}
+              {diagnose && (
+                <Link href="#bb/diagnostics">
+                  <PulseRegular />
+                  {t("Diagnostics", "Diagnose")}
+                </Link>
               )}
             </nav>
           )}
-          {diagnose && (
-            <a href="#bb/diagnostics">{t("Diagnostics", "Diagnose")}</a>
+          {!ctx && diagnose && (
+            <Link href="#bb/diagnostics">{t("Diagnostics", "Diagnose")}</Link>
           )}
           {demo}
-          {data && <i title={data.name}>{initials(data.name)}</i>}
+          {data && (
+            <Avatar
+              name={data.name}
+              title={data.name}
+              color="brand"
+              size={32}
+            />
+          )}
         </header>
         {f > 0 && (
-          <nav aria-label={t("Breadcrumb", "Pfad")}>
-            <a href={home}>{t("Forums", "Foren")}</a> /{" "}
-            <a href={link(f)}>{forum?.title}</a>
-            {id > 0 && " / " + t("Topic", "Thema")}
-          </nav>
+          <Breadcrumb aria-label={t("Breadcrumb", "Pfad")}>
+            <BreadcrumbItem>
+              <BreadcrumbButton as="a" href={home}>
+                {t("Forums", "Foren")}
+              </BreadcrumbButton>
+            </BreadcrumbItem>
+            <BreadcrumbDivider />
+            <BreadcrumbItem>
+              <BreadcrumbButton as="a" href={link(f)}>
+                {forum?.title}
+              </BreadcrumbButton>
+            </BreadcrumbItem>
+            {!!id && (
+              <>
+                <BreadcrumbDivider />
+                <BreadcrumbItem>{t("Topic", "Thema")}</BreadcrumbItem>
+              </>
+            )}
+          </Breadcrumb>
         )}
-        {!screen && !failure && <p role="status">{t("Loading…", "Laden…")}</p>}
+        {!screen && !failure && (
+          <Skeleton aria-label={t("Loading…", "Laden…")}>
+            <SkeletonItem size={32} />
+            <SkeletonItem size={64} />
+            <SkeletonItem size={64} />
+          </Skeleton>
+        )}
         {ctx && hash === "#bb/search" ? (
           <Search {...ctx} />
         ) : ctx && (hash === "#bb/saved" || hash === "#bb/watch") ? (
@@ -428,11 +564,11 @@ function View({
             <>
               <section className={css.heading}>
                 <div>
-                  <h2>
+                  <Title2 as="h2" block>
                     {topic?.title ||
                       forum?.title ||
                       t("Community forums", "Community-Foren")}
-                  </h2>
+                  </Title2>
                   {!topic && (
                     <span>
                       {forum?.description ||
@@ -444,18 +580,18 @@ function View({
                   )}
                 </div>
                 {!f ? (
-                  <input
-                    type="search"
+                  <SearchBox
                     aria-label={t("Find a forum", "Forum suchen")}
                     placeholder={t("Find a forum…", "Forum suchen…")}
                     value={query}
-                    onChange={(e) => filter(e.target.value)}
+                    onChange={(_, data) => filter(data.value)}
                   />
                 ) : (
                   data?.write &&
                   !draft && (
                     <Button
-                      className={css.primary}
+                      appearance="primary"
+                      icon={id ? <ArrowReplyRegular /> : <AddRegular />}
                       onClick={() => compose(id ? "posts" : "topics")}
                     >
                       {id
@@ -472,9 +608,9 @@ function View({
                     <Toggle kind="watch" ctx={ctx} id={id} changed={changed} />
                     {community.pin}
                     {community.answer > 0 && (
-                      <a href={link(f, id, community.answer - 1)}>
+                      <Link href={link(f, id, community.answer - 1)}>
                         {t("View solution", "Zur Lösung")}
-                      </a>
+                      </Link>
                     )}
                   </div>
                   {community.notice}
@@ -484,90 +620,93 @@ function View({
                 <Pins ctx={ctx} forum={f} />
               )}
               {snapshot?.partial && (
-                <p role="status">
-                  {t(
-                    "Recent activity only · counts are minimums for up to 200 topics and 200 replies. Replies to older topics outside this window are excluded.",
-                    "Nur letzte Aktivitäten · Mindestzahlen aus bis zu 200 Themen und 200 Antworten. Antworten zu Themen außerhalb dieses Ausschnitts fehlen.",
-                  )}
-                </p>
+                <MessageBar role="status" intent="info">
+                  <MessageBarBody>
+                    {t(
+                      "Recent activity only · counts are minimums for up to 200 topics and 200 replies. Replies to older topics outside this window are excluded.",
+                      "Nur letzte Aktivitäten · Mindestzahlen aus bis zu 200 Themen und 200 Antworten. Antworten zu Themen außerhalb dieses Ausschnitts fehlen.",
+                    )}
+                  </MessageBarBody>
+                </MessageBar>
               )}
               {!f &&
                 categories.map((category) => (
-                  <section key={category}>
-                    <h3>{category}</h3>
+                  <Card
+                    appearance="outline"
+                    className={css.group}
+                    key={category}
+                  >
+                    <Subtitle2 as="h3" block>
+                      {category}
+                    </Subtitle2>
                     {matches
                       .filter((x) => x.category === category)
                       .map((x) => (
                         <div className={css.row} key={x.id}>
-                          <b aria-hidden="true">
-                            <svg
-                              width="22"
-                              height="22"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="1.7"
-                              strokeLinejoin="round"
-                            >
-                              <path d="M4 4h16v13H9l-5 4zM8 9h8M8 12h5" />
-                            </svg>
-                          </b>
+                          <Avatar
+                            aria-hidden="true"
+                            size={40}
+                            shape="square"
+                            name={x.title}
+                            color="colorful"
+                          />
                           <div>
-                            <a className={css.forumLink} href={link(x.id)}>
+                            <Link className={css.forumLink} href={link(x.id)}>
                               <strong>{x.title}</strong>
-                            </a>
+                            </Link>
                             <span>{x.description}</span>
                           </div>
                           {summary(x.id)}
-                          <em>›</em>
+                          <ChevronRightRegular aria-hidden="true" />
                         </div>
                       ))}
-                  </section>
+                  </Card>
                 ))}
               {!f && !matches.length && (
                 <p>{t("No matching forums.", "Keine passenden Foren.")}</p>
               )}
               {!draft && !!f && drafts.has(draftKey) && data?.write && (
-                <button onClick={() => compose(id ? "posts" : "topics")}>
+                <Button onClick={() => compose(id ? "posts" : "topics")}>
                   {t("Resume draft", "Entwurf fortsetzen")}
-                </button>
+                </Button>
               )}
               {draft && (
                 <form onSubmit={submit}>
                   {!draft.item && mode && mode !== "enabled" && (
-                    <p role="status">
-                      {explain(
-                        Error(
-                          mode === "legacy"
-                            ? "request.legacy"
-                            : mode === "denied"
-                              ? "permission.read"
-                              : mode === "invalid"
-                                ? "request.invalid"
-                                : "schema.unreadable",
-                        ),
-                        t,
-                      )}
-                    </p>
+                    <MessageBar role="status" intent="info">
+                      <MessageBarBody>
+                        {explain(
+                          Error(
+                            mode === "legacy"
+                              ? "request.legacy"
+                              : mode === "denied"
+                                ? "permission.read"
+                                : mode === "invalid"
+                                  ? "request.invalid"
+                                  : "schema.unreadable",
+                          ),
+                          t,
+                        )}
+                      </MessageBarBody>
+                    </MessageBar>
                   )}
-                  <h3>
+                  <Subtitle2 as="h3" block>
                     {draft.item
                       ? t("Edit post", "Beitrag bearbeiten")
                       : id
                         ? t("Your reply", "Deine Antwort")
                         : t("New topic", "Neues Thema")}
-                  </h3>
+                  </Subtitle2>
                   {!draft.item && !id && (
-                    <label>
-                      {t("Title", "Titel")}
-                      <input
+                    <Field label={t("Title", "Titel")}>
+                      <Input
                         autoFocus
                         required
                         maxLength={180}
                         value={title}
                         onChange={(e) => name(e.target.value)}
                       />
-                    </label>
+                    </Field>
                   )}
                   <fieldset disabled={saving || uploading}>
                     <Editor
@@ -586,7 +725,7 @@ function View({
                     setBusy={setUploading}
                   />
                   <Button
-                    className={css.primary}
+                    appearance="primary"
                     type="submit"
                     disabled={
                       saving ||
@@ -619,29 +758,36 @@ function View({
           )
         )}
         {failure && (
-          <p role="alert">
-            {failure}{" "}
-            {!draft && (
-              <Button onClick={refresh}>
-                {t("Retry", "Erneut versuchen")}
-              </Button>
-            )}
-          </p>
+          <MessageBar role="alert" intent="error">
+            <MessageBarBody>
+              {failure}{" "}
+              {!draft && (
+                <Button onClick={refresh}>
+                  {t("Retry", "Erneut versuchen")}
+                </Button>
+              )}
+            </MessageBarBody>
+          </MessageBar>
         )}
         {topic && post(topic, "topics")}
         {!!f && page && (
           <section>
-            <h3>
+            <Subtitle2 as="h3" block>
               {id
                 ? t("Replies", "Antworten")
                 : t("Topics · newest first", "Themen · neueste zuerst")}
-            </h3>
+            </Subtitle2>
             {page.entries.map((item) =>
               id ? (
                 post(item, "posts")
               ) : (
-                <a key={item.id} className={css.row} href={link(f, item.id)}>
-                  <i>{initials(item.author)}</i>
+                <Link key={item.id} className={css.row} href={link(f, item.id)}>
+                  <Avatar
+                    aria-hidden="true"
+                    color="colorful"
+                    name={item.author}
+                    size={36}
+                  />
                   <div>
                     <strong>{item.title}</strong>
                     <span>
@@ -649,8 +795,8 @@ function View({
                     </span>
                   </div>
                   {summary(f, item.id)}
-                  <em>›</em>
-                </a>
+                  <ChevronRightRegular aria-hidden="true" />
+                </Link>
               ),
             )}
             {!page.entries.length && (
@@ -664,10 +810,13 @@ function View({
         )}
         <footer>
           {after > 0 && (
-            <a href={link(f, id)}>{t("First page", "Erste Seite")}</a>
+            <Link href={link(f, id)}>{t("First page", "Erste Seite")}</Link>
           )}
           {page?.next && (
-            <a href={link(f, id, page.next)}>{t("Next page →", "Weiter →")}</a>
+            <Link href={link(f, id, page.next)}>
+              {t("Next page", "Weiter")}
+              <ArrowRightRegular />
+            </Link>
           )}
         </footer>
       </div>

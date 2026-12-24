@@ -1,3 +1,4 @@
+import { Select } from "@fluentui/react-components";
 import * as React from "react";
 import { createRoot } from "react-dom/client";
 import { Board } from "../src/webparts/board/Board";
@@ -21,8 +22,8 @@ function change(next: string): void {
   location.assign(url.href);
 }
 const picker = (
-  <select
-    style={{ width: "auto", fontSize: "12px", padding: "6px", margin: 0 }}
+  <Select
+    size="small"
     aria-label={german ? "Demo-Rolle" : "Demo role"}
     value={role}
     onChange={(e) => change(e.target.value)}
@@ -30,7 +31,7 @@ const picker = (
     <option value="member">MOCK · {german ? "Mitglied" : "Member"}</option>
     <option value="reader">MOCK · {german ? "Leser" : "Reader"}</option>
     <option value="admin">MOCK · Admin</option>
-  </select>
+  </Select>
 );
 createRoot(document.getElementById("root")!).render(
   <Board

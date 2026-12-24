@@ -1,3 +1,27 @@
+import {
+  Combobox,
+  Option,
+  SearchBox,
+  ToggleButton,
+} from "@fluentui/react-components";
+import {
+  StarRegular,
+  StarFilled,
+  AlertRegular,
+  AlertOnRegular,
+} from "@fluentui/react-icons";
+import {
+  Button,
+  Link,
+  Field,
+  Input,
+  Textarea,
+  Select,
+  MessageBar,
+  MessageBarBody,
+  Title2,
+  Subtitle2,
+} from "@fluentui/react-components";
 import { explain } from "./errors";
 import * as React from "react";
 import {
@@ -74,31 +98,30 @@ export function Search({ repo, data, t, stamp }: Context): React.ReactElement {
   );
   return (
     <>
-      <h2>{t("Search discussions", "Diskussionen suchen")}</h2>
+      <Title2 as="h2" block>
+        {t("Search discussions", "Diskussionen suchen")}
+      </Title2>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           void load([undefined], false, true);
         }}
       >
-        <label>
-          {t("Title, message or author", "Titel, Text oder Autor")}
-          <input
-            type="search"
+        <Field label={t("Title, message or author", "Titel, Text oder Autor")}>
+          <SearchBox
             maxLength={150}
             value={query}
             disabled={busy}
-            onChange={(e) => {
+            onChange={(_, data) => {
               set(undefined);
-              setQuery(e.target.value);
+              setQuery(data.value);
             }}
           />
-        </label>
+        </Field>
         <div className={css.filters}>
-          <label>
-            Forum
-            <select
-              value={forum}
+          <Field label="Forum">
+            <Select
+              value={String(forum)}
               onChange={(e) => setForum(Number(e.target.value))}
             >
               <option value={0}>{t("All forums", "Alle Foren")}</option>
@@ -107,23 +130,21 @@ export function Search({ repo, data, t, stamp }: Context): React.ReactElement {
                   {x.title}
                 </option>
               ))}
-            </select>
-          </label>
-          <label>
-            {t("Author", "Autor")}
-            <input value={author} onChange={(e) => setAuthor(e.target.value)} />
-          </label>
-          <label>
-            {t("Since (UTC)", "Seit (UTC)")}
-            <input
+            </Select>
+          </Field>
+          <Field label={t("Author", "Autor")}>
+            <Input value={author} onChange={(e) => setAuthor(e.target.value)} />
+          </Field>
+          <Field label={t("Since (UTC)", "Seit (UTC)")}>
+            <Input
               type="date"
               value={since}
               onChange={(e) => setSince(e.target.value)}
             />
-          </label>
-          <button disabled={busy} className={css.primary}>
+          </Field>
+          <Button type="submit" disabled={busy} appearance="primary">
             {t("Find posts", "Beiträge suchen")}
-          </button>
+          </Button>
         </div>
         <small>
           {t(
@@ -132,14 +153,20 @@ export function Search({ repo, data, t, stamp }: Context): React.ReactElement {
           )}
         </small>
       </form>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <MessageBar role="alert" intent="error">
+          <MessageBarBody>{error}</MessageBarBody>
+        </MessageBar>
+      )}
       {page?.source === "search" && page.dropped > 0 && (
-        <p role="status">
-          {t(
-            "Some search results are unavailable.",
-            "Einige Suchergebnisse sind nicht verfügbar.",
-          )}
-        </p>
+        <MessageBar role="status" intent="info">
+          <MessageBarBody>
+            {t(
+              "Some search results are unavailable.",
+              "Einige Suchergebnisse sind nicht verfügbar.",
+            )}
+          </MessageBarBody>
+        </MessageBar>
       )}
       {page?.source === "search" && (
         <p>
@@ -147,9 +174,9 @@ export function Search({ repo, data, t, stamp }: Context): React.ReactElement {
             "New posts may not be indexed yet.",
             "Neue Beiträge sind eventuell noch nicht indexiert.",
           )}{" "}
-          <button disabled={busy} onClick={() => load([undefined], true, true)}>
+          <Button disabled={busy} onClick={() => load([undefined], true, true)}>
             {t("Search lists directly", "Listen direkt durchsuchen")}
-          </button>
+          </Button>
         </p>
       )}
       {page?.source === "fallback" && (
@@ -167,13 +194,17 @@ export function Search({ repo, data, t, stamp }: Context): React.ReactElement {
           )}
         </p>
       )}
-      {busy && <p role="status">{t("Searching…", "Suche läuft…")}</p>}
+      {busy && (
+        <MessageBar role="status" intent="info">
+          <MessageBarBody>{t("Searching…", "Suche läuft…")}</MessageBarBody>
+        </MessageBar>
+      )}
       {page && (
         <section>
-          <h3 aria-live="polite">
+          <Subtitle2 as="h3" block aria-live="polite">
             {t("Page", "Seite")} {history.length} · {hits.length}{" "}
             {t("results", "Treffer")}
-          </h3>
+          </Subtitle2>
           {hits.map(({ topic, reply }) => {
             const row = reply || topic;
             const pos = row.body
@@ -181,7 +212,7 @@ export function Search({ repo, data, t, stamp }: Context): React.ReactElement {
               .indexOf(query.trim().toLowerCase().split(/\s+/)[0]);
             const start = Math.max(0, pos - 60);
             return (
-              <a
+              <Link
                 className={css.row}
                 key={(reply ? "r" : "t") + row.id}
                 href={
@@ -203,29 +234,29 @@ export function Search({ repo, data, t, stamp }: Context): React.ReactElement {
                     {row.body.length > start + 220 ? "…" : ""}
                   </div>
                 </div>
-              </a>
+              </Link>
             );
           })}
           <footer>
             {history.length > 1 && (
-              <button
+              <Button
                 disabled={busy}
                 onClick={() => load(history.slice(0, -1))}
               >
                 {page.source === "search"
                   ? t("Previous results", "Vorherige Treffer")
                   : t("Newer", "Neuere")}
-              </button>
+              </Button>
             )}
             {page.next && (
-              <button
+              <Button
                 disabled={busy}
                 onClick={() => load(history.concat(page.next))}
               >
                 {page.source === "search"
                   ? t("Next results", "Weitere Treffer")
                   : t("Search older posts", "Ältere Beiträge durchsuchen")}
-              </button>
+              </Button>
             )}
           </footer>
         </section>
@@ -264,9 +295,22 @@ export function Toggle({
     t = ctx.t;
   return (
     <>
-      <button
+      <ToggleButton
+        icon={
+          kind === "saved" ? (
+            on ? (
+              <StarFilled />
+            ) : (
+              <StarRegular />
+            )
+          ) : on ? (
+            <AlertOnRegular />
+          ) : (
+            <AlertRegular />
+          )
+        }
         type="button"
-        aria-pressed={on}
+        checked={on}
         onClick={() => {
           try {
             if (!on && ids.length >= chunk) throw new Error("limit");
@@ -283,19 +327,21 @@ export function Toggle({
       >
         {kind === "saved"
           ? on
-            ? t("★ Saved", "★ Gemerkt")
-            : t("☆ Save topic", "☆ Merken")
+            ? t("Saved", "Gemerkt")
+            : t("Save topic", "Merken")
           : on
             ? t("Following", "Abonniert")
             : t("Follow", "Abonnieren")}
-      </button>
+      </ToggleButton>
       {error && (
-        <small role="alert">
-          {t(
-            "Check browser storage and the 40-topic limit.",
-            "Browserspeicher und Limit von 40 Themen prüfen.",
-          )}
-        </small>
+        <MessageBar role="alert" intent="error">
+          <MessageBarBody>
+            {t(
+              "Check browser storage and the 40-topic limit.",
+              "Browserspeicher und Limit von 40 Themen prüfen.",
+            )}
+          </MessageBarBody>
+        </MessageBar>
       )}
     </>
   );
@@ -350,11 +396,11 @@ export function Personal({
   }, [repo, key]);
   return (
     <section>
-      <h3>
+      <Subtitle2 as="h3" block>
         {kind === "saved"
           ? t("Saved topics", "Favoriten")
           : t("Following", "Abonnements")}
-      </h3>
+      </Subtitle2>
       <p>
         {t("Stored in this browser.", "In diesem Browser gespeichert.")}{" "}
         {kind === "watch" &&
@@ -372,11 +418,18 @@ export function Personal({
         </p>
       )}
       {failed ? (
-        <p role="alert">
-          {t("Could not load topics.", "Themen konnten nicht geladen werden.")}
-        </p>
+        <MessageBar role="alert" intent="error">
+          <MessageBarBody>
+            {t(
+              "Could not load topics.",
+              "Themen konnten nicht geladen werden.",
+            )}
+          </MessageBarBody>
+        </MessageBar>
       ) : !items ? (
-        <p role="status">…</p>
+        <MessageBar role="status" intent="info">
+          <MessageBarBody>…</MessageBarBody>
+        </MessageBar>
       ) : !ids.length ? (
         <p>
           {t(
@@ -392,11 +445,11 @@ export function Personal({
           return (
             <div key={id} className={css.personal}>
               {topic ? (
-                <a href={"#bb/" + topic.parent + "/" + id}>
+                <Link href={"#bb/" + topic.parent + "/" + id}>
                   {topic.title}{" "}
                   {pending.indexOf(id) >= 0 &&
                     t("· New replies", "· Neue Antworten")}
-                </a>
+                </Link>
               ) : (
                 <span>{t("Unavailable", "Nicht verfügbar")}</span>
               )}
@@ -448,15 +501,17 @@ export function Pins({
   if (!items.length && !more) return null;
   return (
     <section>
-      <h3>{t("Pinned", "Angeheftet")}</h3>
+      <Subtitle2 as="h3" block>
+        {t("Pinned", "Angeheftet")}
+      </Subtitle2>
       {items.map((item) => (
-        <a
+        <Link
           key={item.id}
           className={css.row}
           href={"#bb/" + forum + "/" + item.id}
         >
           {item.title}
-        </a>
+        </Link>
       ))}
       {more && (
         <p>
@@ -493,37 +548,42 @@ export function Setup({ ctx }: { ctx: Context }): React.ReactElement {
   }
   return (
     <form onSubmit={submit}>
-      <h3>{t("Add forum", "Forum hinzufügen")}</h3>
-      <label>
-        {t("Category", "Kategorie")}
-        <input name="category" list="bb-groups" required maxLength={80} />
-      </label>
-      <datalist id="bb-groups">
-        {ctx.data.forums.map((f) => (
-          <option key={f.id} value={f.category} />
-        ))}
-      </datalist>
-      <label>
-        {t("Forum name", "Forenname")}
-        <input name="title" required maxLength={120} />
-      </label>
-      <label>
-        {t("Description", "Beschreibung")}
-        <textarea name="description" required maxLength={500} />
-      </label>
-      <button
+      <Subtitle2 as="h3" block>
+        {t("Add forum", "Forum hinzufügen")}
+      </Subtitle2>
+      <Field label={t("Category", "Kategorie")}>
+        <Combobox freeform name="category" required maxLength={80}>
+          {Array.from(new Set(ctx.data.forums.map((f) => f.category))).map(
+            (c) => (
+              <Option key={c} value={c}>
+                {c}
+              </Option>
+            ),
+          )}
+        </Combobox>
+      </Field>
+      <Field label={t("Forum name", "Forenname")}>
+        <Input name="title" required maxLength={120} />
+      </Field>
+      <Field label={t("Description", "Beschreibung")}>
+        <Textarea name="description" required maxLength={500} />
+      </Field>
+      <Button
+        type="submit"
         disabled={busy || ctx.data.forums.length >= 100}
-        className={css.primary}
+        appearance="primary"
       >
         {t("Create forum", "Forum erstellen")}
-      </button>
+      </Button>
       {error && (
-        <p role="alert">
-          {t(
-            "Check permissions and required fields.",
-            "Rechte und Pflichtfelder prüfen.",
-          )}
-        </p>
+        <MessageBar role="alert" intent="error">
+          <MessageBarBody>
+            {t(
+              "Check permissions and required fields.",
+              "Rechte und Pflichtfelder prüfen.",
+            )}
+          </MessageBarBody>
+        </MessageBar>
       )}
     </form>
   );

@@ -6,7 +6,7 @@ for (const width of [390, 1280]) {
     const button = (name: string) =>
       page.getByRole("button", { name, exact: true });
     await page.getByText("Welcome & introductions").click();
-    await page.getByText("Next page →").click();
+    await page.getByText("Next page").click();
     await expect(page.getByText("Meet the Finance team")).toBeVisible();
     await button("New topic").click();
     await page.getByLabel("Title").fill("Community test");

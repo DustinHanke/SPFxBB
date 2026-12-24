@@ -1,3 +1,10 @@
+import {
+  ThumbLikeRegular,
+  HeartRegular,
+  LightbulbRegular,
+} from "@fluentui/react-icons";
+import { ToggleButton } from "@fluentui/react-components";
+import { Button, MessageBar, MessageBarBody } from "@fluentui/react-components";
 import * as React from "react";
 import { SignalPage, latest, reactions, Signal } from "./model";
 import { Context, controls } from "./Discover";
@@ -67,14 +74,14 @@ export function useCommunity(
     const prev = controls(controlsPage.rows, name);
     const selected = prev?.value === value;
     return (
-      <button
+      <Button
         type="button"
         disabled={busy}
         aria-pressed={selected}
         onClick={() => send(name, selected ? "0" : value, prev)}
       >
         {selected ? off : on}
-      </button>
+      </Button>
     );
   }
   function panel(target: string): React.ReactNode {
@@ -93,14 +100,21 @@ export function useCommunity(
         {reactions.map((v, i) => {
           const count = active.filter((x) => x.value === v).length;
           return data.write && !feedback.partial ? (
-            <button
+            <ToggleButton
+              appearance="subtle"
+              size="small"
+              icon={
+                [<ThumbLikeRegular />, <HeartRegular />, <LightbulbRegular />][
+                  i
+                ]
+              }
               key={v}
               disabled={busy}
-              aria-pressed={mine?.value === v}
+              checked={mine?.value === v}
               onClick={() => send(target, mine?.value === v ? "" : v, mine)}
             >
               {labels[i]} · {count}
-            </button>
+            </ToggleButton>
           ) : count ? (
             <small key={v}>
               {labels[i]} · {count}
@@ -129,15 +143,17 @@ export function useCommunity(
     notice:
       t &&
       (error ? (
-        <p role="alert">
-          {t(
-            "Community tools unavailable. Check list setup or permissions.",
-            "Community-Funktionen nicht verfügbar. Listen und Rechte prüfen.",
-          )}{" "}
-          <button onClick={() => retry((x) => x + 1)}>
-            {t("Reload", "Neu laden")}
-          </button>
-        </p>
+        <MessageBar role="alert" intent="error">
+          <MessageBarBody>
+            {t(
+              "Community tools unavailable. Check list setup or permissions.",
+              "Community-Funktionen nicht verfügbar. Listen und Rechte prüfen.",
+            )}{" "}
+            <Button onClick={() => retry((x) => x + 1)}>
+              {t("Reload", "Neu laden")}
+            </Button>
+          </MessageBarBody>
+        </MessageBar>
       ) : feedback?.partial || controlsPage?.partial ? (
         <p>
           {t(

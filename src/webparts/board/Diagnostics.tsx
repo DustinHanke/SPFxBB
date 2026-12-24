@@ -1,3 +1,13 @@
+import { ChatMultipleFilled } from "@fluentui/react-icons";
+import {
+  Button,
+  Link,
+  MessageBar,
+  MessageBarBody,
+  Card,
+  Title2,
+  Subtitle2,
+} from "@fluentui/react-components";
 import * as React from "react";
 import { Repository } from "./model";
 import { SchemaReport } from "./schema";
@@ -36,22 +46,28 @@ export function Diagnostics({
   }, [repo, n, german]);
   return (
     <div
-      data-spfxbb="1.1"
+      data-spfxbb="1.2"
       className={css.board}
       data-theme={dark === undefined ? undefined : dark ? "dark" : "light"}
       lang={german ? "de" : "en"}
     >
       <header>
-        <a className={css.logo} href="#bb">
-          ◫ SPFxBB
-        </a>
+        <Link className={css.logo} href="#bb">
+          <ChatMultipleFilled /> SPFxBB
+        </Link>
         {demo}
       </header>
-      <h2>{t("Board diagnostics", "Forendiagnose")}</h2>
+      <Title2 as="h2" block>
+        {t("Board diagnostics", "Forendiagnose")}
+      </Title2>
       {error ? (
-        <p role="alert">{error}</p>
+        <MessageBar role="alert" intent="error">
+          <MessageBarBody>{error}</MessageBarBody>
+        </MessageBar>
       ) : !report ? (
-        <p role="status">{t("Checking…", "Prüfung läuft…")}</p>
+        <MessageBar role="status" intent="info">
+          <MessageBarBody>{t("Checking…", "Prüfung läuft…")}</MessageBarBody>
+        </MessageBar>
       ) : (
         <>
           <p>
@@ -60,7 +76,7 @@ export function Diagnostics({
               "Core-Modus. Themensperren werden nicht durchgesetzt.",
             )}
           </p>
-          <h3>
+          <Subtitle2 as="h3" block>
             Schema{" "}
             {report.version === "unknown"
               ? t("Unknown", "Unbekannt")
@@ -69,7 +85,7 @@ export function Diagnostics({
             {report.issues.length
               ? t("Check configuration", "Konfiguration prüfen")
               : t("Checks passed", "Prüfung erfolgreich")}
-          </h3>
+          </Subtitle2>
           {report.issues.map((issue, i) => (
             <p key={i}>
               <strong>
@@ -83,33 +99,38 @@ export function Diagnostics({
           ))}
           {report.probes.map((p) => (
             <article key={p.name}>
-              <h3>{p.name}</h3>
-              {p.meta && (
-                <p>
-                  {t("Permissions", "Berechtigungen")} (Low){" "}
-                  {p.meta.EffectiveBasePermissions?.Low} · ReadSecurity{" "}
-                  {p.meta.ReadSecurity} · WriteSecurity {p.meta.WriteSecurity} ·{" "}
-                  {t("Versioning", "Versionierung")}{" "}
-                  {p.meta.EnableVersioning ? "✓" : "–"}
-                </p>
-              )}
-              {p.fields
-                ?.filter((f) => /^BB/.test(f.InternalName))
-                .map((f) => (
-                  <div key={f.InternalName}>
-                    {f.InternalName} · {f.TypeAsString} {f.Indexed && "· Index"}{" "}
-                    {f.EnforceUniqueValues && t("· Unique", "· Eindeutig")}
-                  </div>
-                ))}
+              <Card appearance="outline">
+                <Subtitle2 as="h3" block>
+                  {p.name}
+                </Subtitle2>
+                {p.meta && (
+                  <p>
+                    {t("Permissions", "Berechtigungen")} (Low){" "}
+                    {p.meta.EffectiveBasePermissions?.Low} · ReadSecurity{" "}
+                    {p.meta.ReadSecurity} · WriteSecurity {p.meta.WriteSecurity}{" "}
+                    · {t("Versioning", "Versionierung")}{" "}
+                    {p.meta.EnableVersioning ? t("On", "An") : t("Off", "Aus")}
+                  </p>
+                )}
+                {p.fields
+                  ?.filter((f) => /^BB/.test(f.InternalName))
+                  .map((f) => (
+                    <div key={f.InternalName}>
+                      {f.InternalName} · {f.TypeAsString}{" "}
+                      {f.Indexed && "· Index"}{" "}
+                      {f.EnforceUniqueValues && t("· Unique", "· Eindeutig")}
+                    </div>
+                  ))}
+              </Card>
             </article>
           ))}
         </>
       )}
       <footer>
-        <a href="#bb">{t("Forums", "Foren")}</a>
-        <button onClick={() => retry(n + 1)}>
+        <Link href="#bb">{t("Forums", "Foren")}</Link>
+        <Button onClick={() => retry(n + 1)}>
           {t("Check again", "Erneut prüfen")}
-        </button>
+        </Button>
       </footer>
     </div>
   );
