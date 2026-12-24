@@ -1,3 +1,4 @@
+import { ReputationToplist } from "./ReputationToplist";
 import { ComposeTools } from "./ComposeTools";
 import { ChoiceEditor, ChoicePoll, parseChoiceText, pollOptions, pollBody, encodePoll } from "./ChoicePoll";
 import { draftStorageKey, readDeviceDraft, writeDeviceDraft, clearDeviceDraft } from "./DeviceDrafts";
@@ -250,7 +251,7 @@ function View({
               if (
                 hash === "#bb/people" ||
                 hash === "#bb/digest" ||
-                hash === "#bb/knowledge" || hash === "#bb/mine"
+                hash === "#bb/knowledge" || hash === "#bb/mine" || hash === "#bb/reputation"
               )
                 fail(t("Activity unavailable", "Aktivität nicht verfügbar"));
             }
@@ -509,7 +510,7 @@ function View({
   return (
     <FileSource.Provider value={repo}>
       <div
-        data-spfxbb="3.2"
+        data-spfxbb="3.3"
         data-theme={dark === undefined ? undefined : dark ? "dark" : "light"}
         className={css.board}
         lang={german ? "de" : "en"}
@@ -547,7 +548,7 @@ function View({
               </Link>
               <Link
                 href="#bb/people"
-                aria-current={hash === "#bb/people" ? "page" : undefined}
+                aria-current={hash === "#bb/people" || hash === "#bb/reputation" ? "page" : undefined}
               >
                 <PeopleRegular />
                 {t("People", "Personen")}
@@ -628,7 +629,9 @@ function View({
             <SkeletonItem size={64} />
           </Skeleton>
         )}
-        {ctx && hash === "#bb/mine" ? (
+        {ctx && hash === "#bb/reputation" ? (
+          snapshot ? <ReputationToplist ctx={ctx} s={snapshot}/> : !failure && <p role="status">{t("Loading…", "Laden…")}</p>
+        ) : ctx && hash === "#bb/mine" ? (
           snapshot ? <MyActivity ctx={ctx} s={snapshot} /> : !failure && <p role="status">{t("Loading…", "Laden…")}</p>
         ) : ctx && hash === "#bb/knowledge" ? (
           snapshot ? (

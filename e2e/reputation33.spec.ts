@@ -1,0 +1,35 @@
+import {test,expect} from "@playwright/test";
+test("toplist credits accepted answers, article helpfulness and the newest received reaction; withdrawal and self-votes do not inflate points",async({page})=>{
+ await page.goto("/?admin&lang=en#bb/1/12");
+ await page.getByRole("button",{name:"Accept answer",exact:true}).click();
+ await expect(page.getByText("Accepted answer",{exact:true})).toBeVisible();
+ await page.goto("/?lang=en#bb/3/14");
+ const reply=page.locator("article").filter({hasText:"We use a project column"});
+ await reply.getByRole("button",{name:"Insightful · 0"}).click();
+ await expect(reply.getByRole("button",{name:"Insightful · 1"})).toBeVisible();
+ await reply.getByRole("button",{name:"Thanks · 0"}).click();
+ await expect(reply.getByRole("button",{name:"Thanks · 1"})).toBeVisible();
+ await page.getByRole("link",{name:"Knowledge",exact:true}).click();
+ // The library contains two solutions; open the exact source topic.
+ await page.getByRole("link",{name:"How do you organize shared documents?",exact:true}).first().locator("../..").getByRole("button",{name:"Read solution"}).click();
+ await page.getByRole("button",{name:"Helpful · 0",exact:true}).click();
+ await expect(page.getByRole("button",{name:"Helpful · 1",exact:true})).toBeVisible();
+ await page.getByRole("link",{name:"People"}).click();
+ await page.getByRole("link",{name:"Reputation toplist"}).click();
+ const list=page.getByRole("region",{name:"Contributor reputation"});
+ const alex=list.getByRole("group").filter({hasText:"Alex Green"});
+ const mia=list.getByRole("group").filter({hasText:"Mia Klein"});
+ await expect(alex).toContainText("2 reputation points");
+ await expect(alex).toContainText("1 helpful article votes");
+ await expect(alex).toContainText("1 insightful/thanks reactions");
+ await expect(mia).toContainText("3 reputation points");
+ await page.getByLabel("Sort toplist by").selectOption("helpful");
+ await expect(alex).toContainText("#1");
+ await expect(mia).toHaveCount(0);
+ await page.goto("/?lang=en#bb/knowledge");
+ await page.getByRole("link",{name:"How do you organize shared documents?",exact:true}).first().locator("../..").getByRole("button",{name:"Read solution"}).click();
+ await page.getByRole("button",{name:"Helpful · 1",exact:true}).click();
+ await expect(page.getByRole("button",{name:"Helpful · 0",exact:true})).toBeVisible();
+ await page.goto("/?lang=en#bb/reputation");
+ await expect(page.getByRole("group").filter({hasText:"Alex Green"})).toContainText("1 reputation points");
+});

@@ -22,6 +22,7 @@ for (const theme of ["light", "dark"] as const) {
       ["/people", "h2"],
       ["/digest", "h2"],
       ["/mine", "h2"],
+      ["/reputation", "h2"],
     ]) {
       await page.goto("about:blank");
       await page.goto("/?admin&lang=de#bb" + route);

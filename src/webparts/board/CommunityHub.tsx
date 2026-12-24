@@ -135,6 +135,9 @@ export function People({
       <Title2 as="h2" block>
         {t("Active contributors", "Aktive Autoren")}
       </Title2>
+      <div className={css.actions}>
+        <Link href="#bb/reputation">{t("Reputation toplist","Reputations-Topliste")}</Link>
+      </div>
       <p>
         {t(
           "Based on up to 200 recent topics and 200 replies to those topics.",
