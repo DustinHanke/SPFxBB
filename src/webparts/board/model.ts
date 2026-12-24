@@ -28,6 +28,8 @@ export interface BoardData {
   edit: boolean;
 }
 export interface Repository {
+  readonly scope: string;
+  snapshot(): Promise<import("./activity").Snapshot>;
   open(): Promise<BoardData>;
   page(kind: Kind, parent: number, after?: number): Promise<Page>;
   topic(id: number): Promise<Entry>;

@@ -46,8 +46,43 @@ test("the eleventh reply is visible after publishing", async ({ page }) => {
     localStorage.setItem(key, JSON.stringify(db));
   });
   await page.reload();
-  await page.getByRole("button", { name: "Reply" }).click();
+  await page.getByRole("button", { name: "Reply", exact: true }).click();
   await page.getByLabel("Message").fill("Reply eleven");
   await page.getByRole("button", { name: "Publish" }).click();
   await expect(page.getByText("Reply eleven")).toBeVisible();
+});
+test("quote, format, preview and publish", async ({ page }) => {
+  await page.goto("/?lang=en#bb/1/12");
+  await page.getByText("Quote reply").first().click();
+  const body = page.getByLabel("Message");
+  await body.press("Control+End");
+  await body.pressSequentially("My response");
+  await page.getByRole("button", { name: "Bold", exact: true }).click();
+  await page.keyboard.type("important");
+  await page.getByRole("button", { name: "Preview" }).click();
+  await expect(page.locator("form blockquote")).toContainText(
+    "Where are you based",
+  );
+  await expect(page.locator("form strong").last()).toHaveText("important");
+  await page.getByRole("button", { name: "Publish" }).click();
+  await expect(page.locator("article blockquote")).toHaveCount(1);
+});
+test("local unread state, latest links and author", async ({ page }) => {
+  await page.goto("/?lang=en#bb/1");
+  const topic = page.getByRole("link", { name: /Introduce yourself here/ });
+  await expect(topic).toContainText("Unread");
+  await topic.click();
+  await page.getByRole("link", { name: "Sam Lee", exact: true }).click();
+  await expect(page.getByRole("complementary")).toContainText("Board activity");
+  await page
+    .getByRole("navigation")
+    .getByText("Welcome & introductions")
+    .click();
+  await expect(topic).toContainText("Reply");
+  await expect(topic).not.toContainText("Unread");
+  await page.getByText("Forums", { exact: true }).click();
+  await page.getByRole("link", { name: "Introduce yourself here" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Introduce yourself here" }),
+  ).toBeVisible();
 });

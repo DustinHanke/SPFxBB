@@ -1,3 +1,4 @@
+import { Snapshot, limit, Summary } from "./activity";
 import type { SPHttpClient } from "@microsoft/sp-http";
 import {
   BoardData,
@@ -45,6 +46,47 @@ function key(id: number): number {
   return id;
 }
 export class SharePointRepository implements Repository {
+  public get scope(): string {
+    return this.url;
+  }
+  public async snapshot(): Promise<Snapshot> {
+    const read = async (
+      kind: Kind,
+    ): Promise<{ items: Summary[]; partial: boolean }> => {
+      const result = await this.request<{
+        value: Row[];
+        "@odata.nextLink"?: string;
+        "odata.nextLink"?: string;
+      }>(
+        list(lists[kind]) +
+          "/items?$select=Id,Title,BBParentId,Created,Author/Id,Author/Title&$expand=Author&$orderby=Id desc&$top=" +
+          (limit + 1),
+      );
+      return {
+        partial:
+          result.value.length > limit ||
+          !!result["@odata.nextLink"] ||
+          !!result["odata.nextLink"],
+        items: result.value
+          .slice(0, limit)
+          .reverse()
+          .map((r) => ({
+            id: r.Id,
+            title: r.Title,
+            parent: r.BBParentId,
+            author: r.Author.Title,
+            owner: r.Author.Id,
+            created: r.Created,
+          })),
+      };
+    };
+    const [topics, posts] = await Promise.all([read("topics"), read("posts")]);
+    return {
+      topics: topics.items,
+      posts: posts.items,
+      partial: topics.partial || posts.partial,
+    };
+  }
   public constructor(
     private client: SPHttpClient,
     private url: string,

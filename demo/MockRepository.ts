@@ -1,3 +1,4 @@
+import { Snapshot } from "../src/webparts/board/activity";
 import {
   BoardData,
   Entry,
@@ -40,7 +41,9 @@ function seed(): Database {
   function add(kind: Kind, parent: number, title: string, body: string): void {
     const rows = kind === "topics" ? topics : posts;
     const id = rows.length + 1;
-    const created = new Date(Date.now() - (30 - id) * 3600000).toISOString();
+    const created = new Date(
+      Date.now() - (30 - id - (kind === "posts" ? 16 : 0)) * 3600000,
+    ).toISOString();
     rows.push({
       id,
       title,
@@ -114,6 +117,12 @@ function seed(): Database {
   return { topics, posts };
 }
 export class MockRepository implements Repository {
+  public get scope(): string {
+    return this.reader ? "demo-reader" : "demo-member";
+  }
+  public async snapshot(): Promise<Snapshot> {
+    return { ...this.read(), partial: false };
+  }
   public constructor(private reader = false) {}
   private read(): Database {
     const saved = localStorage.getItem(key);

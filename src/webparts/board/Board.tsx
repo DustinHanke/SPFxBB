@@ -1,3 +1,7 @@
+import { Author } from "./Author";
+import { Editor, Message } from "./Editor";
+import { Stats } from "./Overview";
+import { Snapshot, marker, remember } from "./activity";
 import * as React from "react";
 import { Button } from "@fluentui/react-button";
 import { BoardData, Entry, Kind, Page, Repository, size } from "./model";
@@ -54,6 +58,8 @@ function View({
   const [draft, setDraft] = useState<{ item?: Entry; kind: Kind }>();
   const [body, text] = useState("");
   const [title, name] = useState("");
+  const [snapshot, setSnapshot] = useState<Snapshot>();
+  const [profile, setProfile] = useState<string>();
   const [query, filter] = useState("");
   const stamp = (date: string): string =>
     new Date(date).toLocaleString(german ? "de-DE" : "en-GB", {
@@ -86,7 +92,24 @@ function View({
       const page = f
         ? await repo.page(id ? "posts" : "topics", id || f, after)
         : { entries: [] };
-      if (active) setScreen({ data, page, topic });
+      if (!active) return;
+      setScreen({ data, page, topic });
+      if (id) {
+        const rows = page.entries;
+        remember(
+          marker(repo.scope, data.user, id),
+          rows.length ? rows[rows.length - 1].id : 0,
+        );
+      } else {
+        repo
+          .snapshot()
+          .then((result) => {
+            if (active) setSnapshot(result);
+          })
+          .catch(() => {
+            if (active) setSnapshot(undefined);
+          });
+      }
     }
     load().catch((e) => {
       if (active) fail(message(e));
@@ -96,6 +119,7 @@ function View({
     };
   }, [revision, repo, f, id, after]);
   function refresh(): void {
+    setSnapshot(undefined);
     setScreen(undefined);
     fail("");
     reload((v) => v + 1);
@@ -149,25 +173,73 @@ function View({
   const categories = matches
     .map((x) => x.category)
     .filter((x, i, a) => a.indexOf(x) === i);
+  function summary(forumId: number, topicId?: number): React.ReactNode {
+    return snapshot && data ? (
+      <Stats
+        snapshot={snapshot}
+        forum={forumId}
+        topic={topicId}
+        t={t}
+        stamp={stamp}
+        scope={repo.scope}
+        user={data.user}
+      />
+    ) : null;
+  }
+  function quote(item: Entry): void {
+    compose("posts");
+    const excerpt = item.body
+      .slice(0, 1200)
+      .split("\n")
+      .map((line) => "> " + line)
+      .join("\n");
+    text(
+      "> **" +
+        item.author +
+        "**\n>\n" +
+        excerpt +
+        (item.body.length > 1200 ? "…" : "") +
+        "\n\n",
+    );
+  }
   function post(item: Entry, kind: Kind): React.ReactElement {
     return (
       <article key={kind + item.id}>
         <header>
           <i>{initials(item.author)}</i>
-          <strong>{item.author}</strong>
+          <a
+            href={"#author-" + item.owner}
+            aria-expanded={profile === kind + item.id}
+            onClick={(e) => {
+              e.preventDefault();
+              setProfile(
+                profile === kind + item.id ? undefined : kind + item.id,
+              );
+            }}
+          >
+            <strong>{item.author}</strong>
+          </a>
           <time>
             {stamp(item.created)}{" "}
             {item.modified !== item.created
               ? t("· edited", "· bearbeitet")
               : ""}
           </time>
+          {data?.write && !draft && (
+            <Button onClick={() => quote(item)}>
+              {t("Quote reply", "Zitieren")}
+            </Button>
+          )}
           {data?.edit && item.owner === data.user && !draft && (
             <Button onClick={() => compose(kind, item)}>
               {t("Edit", "Bearbeiten")}
             </Button>
           )}
         </header>
-        <p>{item.body}</p>
+        {profile === kind + item.id && (
+          <Author item={item} repo={repo} t={t} stamp={stamp} />
+        )}
+        <Message body={item.body} />
       </article>
     );
   }
@@ -234,6 +306,14 @@ function View({
               )
             )}
           </section>
+          {snapshot?.partial && (
+            <p role="status">
+              {t(
+                "Recent activity only · counts are minimums for up to 200 topics and 200 replies.",
+                "Nur letzte Aktivitäten · Mindestzahlen aus bis zu 200 Themen und 200 Antworten.",
+              )}
+            </p>
+          )}
           {!f &&
             categories.map((category) => (
               <section key={category}>
@@ -241,7 +321,7 @@ function View({
                 {matches
                   .filter((x) => x.category === category)
                   .map((x) => (
-                    <a className={css.row} key={x.id} href={link(x.id)}>
+                    <div className={css.row} key={x.id}>
                       <b aria-hidden="true">
                         <svg
                           width="22"
@@ -256,11 +336,14 @@ function View({
                         </svg>
                       </b>
                       <div>
-                        <strong>{x.title}</strong>
+                        <a className={css.forumLink} href={link(x.id)}>
+                          <strong>{x.title}</strong>
+                        </a>
                         <span>{x.description}</span>
                       </div>
+                      {summary(x.id)}
                       <em>›</em>
-                    </a>
+                    </div>
                   ))}
               </section>
             ))}
@@ -288,17 +371,12 @@ function View({
                   />
                 </label>
               )}
-              <label>
-                {t("Message", "Nachricht")}
-                <textarea
-                  autoFocus={!!id || !!draft.item}
-                  required
-                  maxLength={10000}
-                  rows={5}
-                  value={body}
-                  onChange={(e) => text(e.target.value)}
-                />
-              </label>
+              <Editor
+                t={t}
+                body={body}
+                text={text}
+                focus={!!id || !!draft.item}
+              />
               <Button
                 className={css.primary}
                 type="submit"
@@ -354,6 +432,7 @@ function View({
                     {item.author} · {stamp(item.created)}
                   </span>
                 </div>
+                {summary(f, item.id)}
                 <em>›</em>
               </a>
             ),

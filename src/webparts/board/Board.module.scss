@@ -143,7 +143,7 @@
     font-weight: 650;
     font-size: 16px;
   }
-  em {
+  .row > em {
     margin-left: auto;
     font: 23px sans-serif;
     color: var(--soft);
@@ -257,5 +257,147 @@
     background: #161c2b;
     padding: 12px;
     border-radius: 12px;
+  }
+}
+.board {
+  .row > div:first-of-type {
+    flex: 1;
+    min-width: 0;
+  }
+  .stats {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+  }
+  .stats > div {
+    text-align: center;
+    width: 68px;
+  }
+  .stats > div:last-child {
+    width: clamp(195px, 25cqw, 285px);
+    text-align: left;
+    border-left: 1px solid var(--line);
+    padding-left: 18px;
+  }
+  .stats strong {
+    font-size: 14px;
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .stats span {
+    font-size: 12px;
+  }
+  .unread {
+    background: var(--tint);
+    color: var(--accent);
+    border-radius: 8px;
+    padding: 4px 8px;
+  }
+  .profile {
+    background: var(--tint);
+    padding: 14px;
+    margin-top: 12px;
+    border-radius: 8px;
+  }
+  .tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin: 12px 0;
+  }
+  .tools button {
+    padding: 5px 10px;
+    min-width: 36px;
+  }
+  .tools button:nth-child(2) {
+    font-style: italic;
+  }
+  .tools button:last-child {
+    margin-left: auto;
+    color: var(--accent);
+  }
+  .counter {
+    display: block;
+    text-align: right;
+    margin-bottom: 12px;
+  }
+  .content {
+    margin: 14px 0;
+    line-height: 1.6;
+  }
+  .content p {
+    padding: 4px 0;
+    white-space: pre-wrap;
+  }
+  .content blockquote,
+  .content pre {
+    background: var(--tint);
+    padding: 12px 16px;
+    margin: 10px 0;
+    border-radius: 6px;
+    overflow: auto;
+  }
+  .content blockquote {
+    border-left: 3px solid var(--accent);
+  }
+  .content h4 {
+    font-size: 18px;
+    margin: 8px 0;
+  }
+  .content a {
+    text-decoration: underline;
+  }
+  @container (max-width:760px) {
+    .row {
+      flex-wrap: wrap;
+    }
+    .row > div:first-of-type {
+      flex: 1 1 70%;
+    }
+    .stats {
+      order: 4;
+      justify-content: flex-start;
+      width: 100%;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .stats > div {
+      width: auto;
+      display: flex;
+      align-items: baseline;
+      gap: 3px;
+    }
+    .stats > div:last-child {
+      flex: 1 1 155px;
+      min-width: 0;
+      display: block;
+      padding-left: 9px;
+    }
+    .stats span {
+      font-size: 11px;
+    }
+  }
+}
+.board {
+  div.row {
+    position: relative;
+  }
+  div.row:hover {
+    text-decoration: none;
+  }
+  .forumLink {
+    color: var(--ink);
+  }
+  .forumLink::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+  }
+  .stats a {
+    position: relative;
+    z-index: 1;
   }
 }

@@ -31,3 +31,7 @@ IDs are local to the list. Created, Modified and Author are native fields. Do no
 ## Security boundary
 
 Every REST call runs as the current SharePoint user. List permissions and item-level edit rules are authoritative. UI controls are convenience only. This is a shared trust area. A contributor can change fields on their own rows outside the UI, including parent IDs, or create invalid references. Do not use this model for confidential subforums, locked threads or moderation. Isolate different audiences in separate permissioned sites. For enforceable business rules, remove direct write grants and route all mutations through a trusted API that verifies identity, audience, parent and lock state. Never trust a client-supplied author ID.
+
+## Upgrading from 0.1
+
+The package retains the existing solution and web part IDs. Update the package in the test catalog and upgrade the installed app if needed. No list changes are required. Verify existing text containing Markdown punctuation after the update. Confirm counts on a small forum and the partial-data warning with over 200 topics or replies. Check that the summary queries and author cards respect the signed-in user's list access. Device-local read markers store IDs only under the spfxbb.seen prefix with the web URL and SharePoint user ID. Clear site storage to remove them.
