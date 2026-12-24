@@ -16,7 +16,8 @@ function change(next: string): void {
   url.searchParams.delete("admin");
   url.searchParams.delete("reader");
   if (next !== "member") url.searchParams.set(next, "1");
-  if (url.hash === "#bb/setup") url.hash = "#bb";
+  if (url.hash === "#bb/setup" || url.hash === "#bb/diagnostics")
+    url.hash = "#bb";
   location.assign(url.href);
 }
 const picker = (

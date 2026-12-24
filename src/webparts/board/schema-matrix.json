@@ -1,0 +1,52 @@
+{
+  "version": "1.1",
+  "lists": [
+    {
+      "name": "BBForums",
+      "template": 100,
+      "read": 1,
+      "write": 1,
+      "fields": { "Title": "Text", "BBText": "Note", "BBCategory": "Text" }
+    },
+    {
+      "name": "BBTopics",
+      "template": 100,
+      "read": 1,
+      "write": 2,
+      "fields": { "Title": "Text", "BBText": "Note", "BBParentId": "Number" },
+      "request": true
+    },
+    {
+      "name": "BBPosts",
+      "template": 100,
+      "read": 1,
+      "write": 2,
+      "fields": { "Title": "Text", "BBText": "Note", "BBParentId": "Number" },
+      "request": true
+    },
+    {
+      "name": "BBReactions",
+      "template": 100,
+      "read": 1,
+      "write": 2,
+      "fields": { "Title": "Text", "BBText": "Note", "BBParentId": "Number" }
+    },
+    {
+      "name": "BBControls",
+      "template": 100,
+      "read": 1,
+      "write": 1,
+      "fields": { "Title": "Text", "BBText": "Note", "BBParentId": "Number" }
+    },
+    {
+      "name": "BBReports",
+      "template": 100,
+      "read": 2,
+      "write": 2,
+      "fields": { "Title": "Text", "BBText": "Note", "BBParentId": "Number" }
+    },
+    { "name": "BBFiles", "template": 101, "read": 1, "write": 1, "fields": {} }
+  ],
+  "index": "BBParentId",
+  "requestField": "BBRequestId"
+}

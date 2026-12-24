@@ -1,3 +1,4 @@
+import { explain } from "./errors";
 import * as React from "react";
 import {
   Repository,
@@ -5,7 +6,7 @@ import {
   Entry,
   chunk,
   match,
-  SearchPage,
+  SearchResult,
   Cursor,
   Signal,
 } from "./model";
@@ -24,19 +25,33 @@ export function Search({ repo, data, t, stamp }: Context): React.ReactElement {
     [author, setAuthor] = useState(""),
     [since, setSince] = useState(""),
     [forum, setForum] = useState(0);
-  const [page, set] = useState<SearchPage>(),
+  const [page, set] = useState<SearchResult>(),
     [busy, wait] = useState(false),
-    [error, fail] = useState(false);
+    [error, fail] = useState("");
   const [history, save] = useState<(Cursor | undefined)[]>([]);
-  async function load(stack: (Cursor | undefined)[]): Promise<void> {
+  async function load(
+    stack: (Cursor | undefined)[],
+    direct = page?.source === "fallback",
+  ): Promise<void> {
     wait(true);
-    fail(false);
+    fail("");
     try {
-      const result = await repo.scan(stack[stack.length - 1]);
-      set(result);
+      const result = await repo.search(
+        direct ? "" : query,
+        stack[stack.length - 1],
+      );
+      set(
+        direct &&
+          page?.source === "fallback" &&
+          result.source === "fallback" &&
+          stack.length > 1
+          ? { ...result, reason: page.reason }
+          : result,
+      );
       save(stack);
-    } catch {
-      fail(true);
+    } catch (e) {
+      set(undefined);
+      fail(explain(e as Error, t));
     } finally {
       wait(false);
     }
@@ -44,8 +59,13 @@ export function Search({ repo, data, t, stamp }: Context): React.ReactElement {
   const hits =
     page?.hits.filter(
       (hit) =>
-        match(hit, query, forum, author, since) &&
-        data.forums.some((x) => x.id === hit.topic.parent),
+        match(
+          hit,
+          page.source === "search" ? "" : query,
+          forum,
+          author,
+          since,
+        ) && data.forums.some((x) => x.id === hit.topic.parent),
     ) || [];
   hits.sort((a, b) =>
     (b.reply || b.topic).created.localeCompare((a.reply || a.topic).created),
@@ -56,7 +76,7 @@ export function Search({ repo, data, t, stamp }: Context): React.ReactElement {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void load([undefined]);
+          void load([undefined], false);
         }}
       >
         <label>
@@ -65,7 +85,11 @@ export function Search({ repo, data, t, stamp }: Context): React.ReactElement {
             type="search"
             maxLength={150}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            disabled={busy}
+            onChange={(e) => {
+              set(undefined);
+              setQuery(e.target.value);
+            }}
           />
         </label>
         <div className={css.filters}>
@@ -101,16 +125,35 @@ export function Search({ repo, data, t, stamp }: Context): React.ReactElement {
         </div>
         <small>
           {t(
-            "Each page searches up to 40 topics and 40 replies. Continue for older posts.",
-            "Pro Seite werden bis zu 40 Themen und 40 Antworten durchsucht. Weiter für ältere Beiträge.",
+            "Filters apply to the current results page.",
+            "Filter gelten für die aktuelle Ergebnisseite.",
           )}
         </small>
       </form>
-      {error && (
-        <p role="alert">
+      {error && <p role="alert">{error}</p>}
+      {page?.source === "search" && (
+        <p>
           {t(
-            "Search unavailable. Try again.",
-            "Suche fehlgeschlagen. Erneut versuchen.",
+            "New posts may not be indexed yet.",
+            "Neue Beiträge sind eventuell noch nicht indexiert.",
+          )}{" "}
+          <button disabled={busy} onClick={() => load([undefined], true)}>
+            {t("Search lists directly", "Listen direkt durchsuchen")}
+          </button>
+        </p>
+      )}
+      {page?.source === "fallback" && (
+        <p>
+          {t("Limited search", "Eingeschränkte Suche")} ·{" "}
+          {page.reason === "offline"
+            ? "Demo"
+            : page.reason === "direct"
+              ? t("Direct list search", "Direkte Listensuche")
+              : explain(Error(page.reason), t)}{" "}
+          ·{" "}
+          {t(
+            "Up to 40 topics and 40 replies per page.",
+            "Bis zu 40 Themen und 40 Antworten pro Seite.",
           )}
         </p>
       )}

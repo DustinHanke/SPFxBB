@@ -29,6 +29,11 @@ export interface BoardData {
   admin: boolean;
 }
 export interface Repository {
+  canDiagnose(): Promise<boolean>;
+  schema(): Promise<import("./schema").SchemaReport>;
+  protection(kind: Kind): Promise<Protection>;
+  versions(kind: Kind, id: number): Promise<HistoryPage>;
+  search(text: string, cursor?: Cursor): Promise<SearchResult>;
   report(topic: number, reply: number, reason: string): Promise<void>;
   reports(before?: number): Promise<ReportPage>;
   resolve(report: Report): Promise<void>;
@@ -55,6 +60,8 @@ export interface Repository {
     parent: number,
     body: string,
     title?: string,
+    requestId?: string,
+    requireProtection?: boolean,
   ): Promise<number>;
   update(kind: Kind, item: Entry, body: string): Promise<void>;
 }
@@ -76,6 +83,7 @@ export interface Hit {
   reply?: Entry;
 }
 export interface Cursor {
+  start?: number;
   topics: number;
   posts: number;
 }
@@ -181,3 +189,19 @@ export async function attachmentName(file: File): Promise<string> {
     type
   );
 }
+export interface Revision {
+  label: string;
+  modified: string;
+  editor: string;
+  text: string;
+}
+export interface HistoryPage {
+  rows: Revision[];
+  more: boolean;
+}
+export type SearchResult = SearchPage &
+  (
+    | { source: "search"; total?: number }
+    | { source: "fallback"; reason: string }
+  );
+export type Protection = "enabled" | "legacy" | "unknown" | "invalid";

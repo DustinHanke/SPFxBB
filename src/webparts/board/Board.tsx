@@ -1,3 +1,7 @@
+import { Diagnostics } from "./Diagnostics";
+import { PostHistory } from "./PostHistory";
+import { Protection } from "./model";
+import { explain } from "./errors";
 import { Queue, Flag } from "./Reports";
 import { FileSource, Upload } from "./Files";
 import {
@@ -46,7 +50,7 @@ function initials(name: string): string {
 }
 export function Board(props: Props): React.ReactElement {
   const drafts = React.useRef(
-    new Map<string, { title: string; body: string }>(),
+    new Map<string, { title: string; body: string; requestId?: string }>(),
   );
   const [hash, setHash] = useState(location.hash);
   useEffect(() => {
@@ -54,6 +58,7 @@ export function Board(props: Props): React.ReactElement {
     window.addEventListener("hashchange", change);
     return () => window.removeEventListener("hashchange", change);
   }, []);
+  if (hash === "#bb/diagnostics") return <Diagnostics {...props} />;
   return <View {...props} key={hash} hash={hash} drafts={drafts.current} />;
 }
 function View({
@@ -65,7 +70,7 @@ function View({
   drafts,
 }: Props & {
   hash: string;
-  drafts: Map<string, { title: string; body: string }>;
+  drafts: Map<string, { title: string; body: string; requestId?: string }>;
 }): React.ReactElement {
   const t = (en: string, de: string): string => (german ? de : en);
   const route = /^#bb\/(\d+)(?:\/(\d+))?(?:\/(\d+))?$/.exec(hash);
@@ -78,6 +83,39 @@ function View({
   const [uploading, setUploading] = useState(false);
   const [saving, save] = useState(false);
   const [draft, setDraft] = useState<{ item?: Entry; kind: Kind }>();
+  const locked = React.useRef(false);
+  const [mode, setMode] = useState<Protection>();
+  const [diagnose, allow] = useState(false);
+  useEffect(() => {
+    let active = true;
+    if ((failure && !screen) || screen?.data.admin)
+      void repo
+        .canDiagnose()
+        .then((ok) => {
+          if (active) allow(ok);
+        })
+        .catch(() => {
+          if (active) allow(false);
+        });
+    return () => {
+      active = false;
+    };
+  }, [failure, screen, repo]);
+  useEffect(() => {
+    let active = true;
+    if (draft && !draft.item)
+      void repo
+        .protection(draft.kind)
+        .then((m) => {
+          if (active) setMode(m);
+        })
+        .catch(() => {
+          if (active) setMode("unknown");
+        });
+    return () => {
+      active = false;
+    };
+  }, [draft, repo]);
   const [body, text] = useState("");
   const [title, name] = useState("");
   const [snapshot, setSnapshot] = useState<Snapshot>();
@@ -102,39 +140,7 @@ function View({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [draft, !!body, !!title]);
-  function message(err: Error): string {
-    if (err.message === "Catalog limit")
-      return t(
-        "The catalog exceeds the limit of 100 forums. Contact the board administrator.",
-        "Der Katalog enthält mehr als 100 Foren. Bitte kontaktiere die Forenverwaltung.",
-      );
-    if (err.message === "Missing ETag")
-      return t(
-        "SharePoint returned no usable version for this post. Copy your draft and reload before editing.",
-        "SharePoint hat keine gültige Version für diesen Beitrag geliefert. Kopiere deinen Entwurf und lade die Seite neu.",
-      );
-    if (err.message === "412")
-      return t(
-        "Another edit was saved. Copy your draft and reload.",
-        "Neue Version vorhanden. Entwurf kopieren und neu laden.",
-      );
-    if (err.message === "429" || err.message === "503")
-      return t(
-        "SharePoint is busy. Please wait before trying again.",
-        "SharePoint ist ausgelastet. Bitte vor dem nächsten Versuch kurz warten.",
-      );
-    if (err.message === "404")
-      return t(
-        "The forum, list or discussion could not be found.",
-        "Forum, Liste oder Diskussion wurde nicht gefunden.",
-      );
-    if (err.message === "403")
-      return t("Access denied.", "Zugriff verweigert.");
-    return t(
-      "Could not complete the request. Check the connection and board setup.",
-      "Anfrage fehlgeschlagen. Verbindung und Einrichtung prüfen.",
-    );
-  }
+  const message = (err: Error): string => explain(err, t);
   useEffect(() => {
     let active = true;
     async function load(): Promise<void> {
@@ -180,11 +186,21 @@ function View({
   const draftKey = repo.scope + ":" + f + ":" + id;
   useEffect(() => {
     if (draft && !draft.item) {
-      if (body || title) drafts.set(draftKey, { body, title });
+      const old = drafts.get(draftKey);
+      if (body || title)
+        drafts.set(draftKey, {
+          body,
+          title,
+          requestId:
+            old?.body === body && old.title === title
+              ? old.requestId
+              : undefined,
+        });
       else drafts.delete(draftKey);
     }
   }, [draft, drafts, draftKey, body, title]);
   function compose(kind: Kind, item?: Entry): void {
+    setMode(undefined);
     setDraft({ kind, item });
     const previous = !item ? drafts.get(draftKey) : undefined;
     text(item?.body || previous?.body || "");
@@ -193,7 +209,15 @@ function View({
   }
   async function submit(event: React.FormEvent): Promise<void> {
     event.preventDefault();
-    if (!draft || saving || uploading) return;
+    if (
+      !draft ||
+      saving ||
+      uploading ||
+      locked.current ||
+      (!draft.item && mode !== "enabled" && mode !== "legacy")
+    )
+      return;
+    locked.current = true;
     save(true);
     fail("");
     try {
@@ -202,7 +226,24 @@ function View({
         setDraft(undefined);
         refresh();
       } else {
-        const created = await repo.create(draft.kind, id || f, body, title);
+        const old = drafts.get(draftKey);
+        const requestId =
+          (old?.body === body && old.title === title && old.requestId) ||
+          crypto.randomUUID();
+        drafts.set(draftKey, {
+          body,
+          title,
+          requestId:
+            mode === "enabled" || old?.requestId ? requestId : undefined,
+        });
+        const created = await repo.create(
+          draft.kind,
+          id || f,
+          body,
+          title,
+          requestId,
+          mode === "enabled" || !!old?.requestId,
+        );
         drafts.delete(draftKey);
         const target = id
           ? link(
@@ -218,6 +259,7 @@ function View({
     } catch (e) {
       fail(message(e as Error));
     } finally {
+      locked.current = false;
       save(false);
     }
   }
@@ -311,6 +353,7 @@ function View({
           </strong>
         )}
         <Message body={item.body} />
+        <PostHistory key={item.version} {...{ repo, item, kind, t, stamp }} />
         {community.panel(kind + ":" + item.id)}
         {ctx && data?.write && !draft && (
           <Flag ctx={ctx} topic={id} reply={kind === "topics" ? 0 : item.id} />
@@ -327,7 +370,7 @@ function View({
   return (
     <FileSource.Provider value={repo}>
       <div
-        data-spfxbb="1.0"
+        data-spfxbb="1.1"
         data-theme={dark === undefined ? undefined : dark ? "dark" : "light"}
         className={css.board}
         lang={german ? "de" : "en"}
@@ -351,6 +394,9 @@ function View({
                 <a href="#bb/setup">{t("Manage", "Verwalten")}</a>
               )}
             </nav>
+          )}
+          {diagnose && (
+            <a href="#bb/diagnostics">{t("Diagnostics", "Diagnose")}</a>
           )}
           {demo}
           {data && <i title={data.name}>{initials(data.name)}</i>}
@@ -488,6 +534,18 @@ function View({
               )}
               {draft && (
                 <form onSubmit={submit}>
+                  {!draft.item && mode && mode !== "enabled" && (
+                    <p role="status">
+                      {explain(
+                        Error(
+                          mode === "legacy"
+                            ? "request.legacy"
+                            : "schema.unreadable",
+                        ),
+                        t,
+                      )}
+                    </p>
+                  )}
                   <h3>
                     {draft.item
                       ? t("Edit post", "Beitrag bearbeiten")
@@ -530,6 +588,9 @@ function View({
                       saving ||
                       uploading ||
                       !body.trim() ||
+                      (!draft.item &&
+                        mode !== "enabled" &&
+                        mode !== "legacy") ||
                       (!id && !draft.item && !title.trim())
                     }
                   >

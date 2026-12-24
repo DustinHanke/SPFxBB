@@ -1,4 +1,20 @@
 import {
+  Revision,
+  Protection,
+  HistoryPage,
+  SearchResult,
+} from "../src/webparts/board/model";
+import matrix from "../src/webparts/board/schema-matrix.json";
+import { assess, SchemaReport, Matrix } from "../src/webparts/board/schema";
+function revision(row: Entry): Revision {
+  return {
+    label: row.version,
+    text: row.body,
+    modified: row.modified,
+    editor: row.author,
+  };
+}
+import {
   attachmentName,
   Report,
   ReportPage,
@@ -48,6 +64,8 @@ const forums = [
   id: i + 1,
 }));
 type Database = Record<Kind, Entry[]> & {
+  history?: Record<string, Revision[]>;
+  requests?: Record<string, { signature: string; id: number }>;
   extra?: Forum[];
   reactions?: Signal[];
   controls?: Signal[];
@@ -136,6 +154,52 @@ function seed(): Database {
   return { topics, posts };
 }
 export class MockRepository implements Repository {
+  public async canDiagnose(): Promise<boolean> {
+    return this.admin && !this.reader;
+  }
+  public async protection(): Promise<Protection> {
+    return "enabled";
+  }
+  public async schema(): Promise<SchemaReport> {
+    if (!(await this.canDiagnose())) throw Error("403");
+    return assess(
+      matrix,
+      (matrix as Matrix).lists.map((s) => ({
+        name: s.name,
+        meta: {
+          BaseTemplate: s.template,
+          ReadSecurity: s.read,
+          WriteSecurity: s.write,
+          EnableVersioning: true,
+          EffectiveBasePermissions: { Low: 2147483647 },
+        },
+        fields: Object.keys(s.fields)
+          .concat(s.request ? ["BBRequestId"] : [])
+          .map((k) => ({
+            InternalName: k,
+            TypeAsString: s.fields[k] || "Text",
+            Indexed: k === matrix.index || k === matrix.requestField,
+            Required: k !== matrix.requestField,
+            EnforceUniqueValues: k === matrix.requestField,
+          })),
+      })),
+      matrix.version,
+    );
+  }
+  public async search(text: string, cursor?: Cursor): Promise<SearchResult> {
+    return {
+      ...(await this.scan(cursor)),
+      source: "fallback",
+      reason: "offline",
+    };
+  }
+  public async versions(kind: Kind, id: number): Promise<HistoryPage> {
+    const db = this.read(),
+      row = db[kind].find((x) => x.id === id);
+    if (!row) throw Error("history.unavailable");
+    const rows = [revision(row), ...(db.history?.[kind + id] || [])];
+    return { rows: rows.slice(0, 50), more: rows.length > 50 };
+  }
   public get scope(): string {
     return this.reader ? "demo-reader" : "demo-member";
   }
@@ -181,6 +245,7 @@ export class MockRepository implements Repository {
     parent: number,
     body: string,
     title?: string,
+    requestId?: string,
   ): Promise<number> {
     if (this.reader) throw new Error("403");
     const db = this.read();
@@ -191,6 +256,16 @@ export class MockRepository implements Repository {
     )
       throw new Error("404");
     const id = db[kind].length + 1;
+    if (requestId) {
+      const signature = JSON.stringify([kind, parent, body, title, 1]);
+      const requests = db.requests || (db.requests = {});
+      const prior = requests[requestId];
+      if (prior) {
+        if (prior.signature !== signature) throw Error("request.mismatch");
+        return prior.id;
+      }
+      requests[requestId] = { signature, id };
+    }
     const now = new Date().toISOString();
     db[kind].push({
       parent,
@@ -211,6 +286,11 @@ export class MockRepository implements Repository {
     const row = db[kind].find((x) => x.id === item.id);
     if (this.reader || !row || row.owner !== 1) throw new Error("403");
     if (item.version !== row.version) throw new Error("412");
+    const history = db.history || (db.history = {});
+    history[kind + row.id] = [
+      revision(row),
+      ...(history[kind + row.id] || []),
+    ].slice(0, 50);
     row.body = clean(body);
     row.modified = new Date().toISOString();
     row.version = String(Number(row.version) + 1);

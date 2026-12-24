@@ -22,7 +22,7 @@ export function Stats({
   const stats = summaryFor(snapshot);
   const stat = topic ? stats.threads.get(topic) : stats.forums.get(forum);
   const count = (n: number): string =>
-    snapshot.partial ? (n ? n + "+" : "—") : String(n);
+    snapshot.partial ? (n ? n + "+" : t("Unknown", "Unbekannt")) : String(n);
   return (
     <div className={css.stats}>
       {topic ? (

@@ -1,3 +1,7 @@
+import matrix from "./schema-matrix.json";
+import { Field, Metadata, Probe, SchemaReport, assess, usable } from "./schema";
+import { SearchEnvelope, searchPath, hydrate } from "./SearchIndex";
+import { HistoryPage, Protection, SearchResult } from "./model";
 import { attachmentName, Report, ReportPage } from "./model";
 import {
   Cursor,
@@ -130,7 +134,8 @@ export class SharePointRepository implements Repository {
     }
     for (let attempt = 0; ; attempt++) {
       const result = await this.client.fetch(
-        this.url + "/_api/web/" + path,
+        this.url +
+          (path.indexOf("/_api/search/") === 0 ? path : "/_api/web/" + path),
         this.config,
         {
           method: data ? "POST" : "GET",
@@ -219,7 +224,9 @@ export class SharePointRepository implements Repository {
       list(lists.topics) + "/items(" + key(id) + ")?" + fields,
       undefined,
       undefined,
-      (headers) => { headerETag = headers?.get("ETag") || ""; },
+      (headers) => {
+        headerETag = headers?.get("ETag") || "";
+      },
     );
     return entry(row, headerETag);
   }
@@ -228,16 +235,71 @@ export class SharePointRepository implements Repository {
     parent: number,
     body: string,
     title?: string,
+    requestId?: string,
+    requireProtection = false,
   ): Promise<number> {
-    const item = await this.request<{ Id: number }>(
-      list(lists[kind]) + "/items",
-      {
-        Title: kind === "topics" ? clean(title || "", 180) : "Reply",
-        BBText: clean(body),
-        BBParentId: key(parent),
-      },
-    );
-    return item.Id;
+    const payload = {
+      Title: kind === "topics" ? clean(title || "", 180) : "Reply",
+      BBText: clean(body),
+      BBParentId: key(parent),
+    };
+    const path = list(lists[kind]) + "/items";
+    if (!requestId)
+      return (await this.request<{ Id: number }>(path, payload)).Id;
+    if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestId))
+      throw new Error("400");
+    const mode = await this.protection(kind);
+    if (mode === "legacy" && !requireProtection)
+      return (await this.request<{ Id: number }>(path, payload)).Id;
+    if (mode !== "enabled") throw new Error("schema.unreadable");
+    const me = await this.request<{ Id: number }>("currentuser?$select=Id");
+    try {
+      const item = await this.request<{ Id: number }>(path, {
+        ...payload,
+        BBRequestId: requestId,
+      });
+      return key(item.Id);
+    } catch (error) {
+      const code = (error as Error).message;
+      if (
+        /^\d{3}$/.test(code) &&
+        !["400", "409", "500", "502", "504"].some((c) => c === code)
+      )
+        throw error;
+      // A status alone cannot prove that a previous submission succeeded.
+      let found: { value: Array<Row & { BBRequestId: string }> };
+      try {
+        found = await this.request(
+          path +
+            "?$select=Id,Title,BBParentId,BBText,BBRequestId,Author/Id&$expand=Author&$filter=BBRequestId eq '" +
+            requestId +
+            "'&$top=2",
+        );
+      } catch {
+        throw new Error("request.unknown");
+      }
+      if (
+        !Array.isArray(found.value) ||
+        !Number.isSafeInteger(me.Id) ||
+        me.Id < 1
+      )
+        throw new Error("request.unknown");
+      if (!found.value.length) {
+        if (code === "400" || code === "409") throw error;
+        throw new Error("request.unknown");
+      }
+      const row = found.value[0];
+      if (
+        found.value.length !== 1 ||
+        row.BBRequestId !== requestId ||
+        row.Author?.Id !== me.Id ||
+        row.BBParentId !== parent ||
+        row.Title !== payload.Title ||
+        row.BBText !== payload.BBText
+      )
+        throw new Error("request.mismatch");
+      return key(row.Id);
+    }
   }
   public async update(kind: Kind, item: Entry, body: string): Promise<void> {
     const version = item.version?.trim();
@@ -249,11 +311,14 @@ export class SharePointRepository implements Repository {
     );
   }
   public async topics(ids: number[]): Promise<Entry[]> {
+    return this.byIds("topics", ids);
+  }
+  private async byIds(kind: Kind, ids: number[]): Promise<Entry[]> {
     if (!ids.length) return [];
     if (ids.length > chunk) throw new Error("Batch too large");
     const filter = ids.map((id) => "Id eq " + key(id)).join(" or ");
     const result = await this.request<{ value: Row[] }>(
-      list(lists.topics) +
+      list(lists[kind]) +
         "/items?" +
         fields +
         "&$filter=(" +
@@ -431,5 +496,127 @@ export class SharePointRepository implements Repository {
     )
       throw new Error("Unexpected upload response");
     return url.href.replace(/\(/g, "%28").replace(/\)/g, "%29");
+  }
+  public async canDiagnose(): Promise<boolean> {
+    const web = await this.request<{
+      EffectiveBasePermissions: { Low: string };
+    }>("?$select=EffectiveBasePermissions");
+    return !!(Number(web.EffectiveBasePermissions.Low) & 33554432);
+  }
+  private async columns(name: string, requestOnly = false): Promise<Field[]> {
+    const columns = await this.request<{ value: Field[] }>(
+      list(name) +
+        "/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues,Required&$filter=" +
+        (requestOnly ? "InternalName eq 'BBRequestId'" : "Hidden eq false") +
+        "&$top=200",
+    );
+    if (!Array.isArray(columns.value)) throw new Error("schema.unreadable");
+    return columns.value;
+  }
+  public async protection(kind: Kind): Promise<Protection> {
+    try {
+      const fields = await this.columns(lists[kind], true);
+      if (!fields.length) return "legacy";
+      return usable(fields[0]) ? "enabled" : "invalid";
+    } catch {
+      return "unknown";
+    }
+  }
+  public async schema(): Promise<SchemaReport> {
+    if (!(await this.canDiagnose())) throw new Error("403");
+    const marker = await this.request<{ BBSchemaVersion?: string }>(
+      "AllProperties",
+    )
+      .then((x) => x.BBSchemaVersion || "")
+      .catch(() => undefined);
+    const probes = await Promise.all(
+      matrix.lists.map(async (spec): Promise<Probe> => {
+        const name = spec.name;
+        try {
+          const meta = await this.request<Metadata>(
+            list(name) +
+              "?$select=BaseTemplate,ReadSecurity,WriteSecurity,EnableVersioning,EffectiveBasePermissions",
+          );
+          const fields = spec.template === 101 ? [] : await this.columns(name);
+          return { name, meta, fields };
+        } catch (e) {
+          return { name, error: (e as Error).message };
+        }
+      }),
+    );
+    return assess(matrix, probes, marker);
+  }
+  public async versions(kind: Kind, id: number): Promise<HistoryPage> {
+    type Version = {
+      VersionLabel: string;
+      Created: string;
+      CreatedBy?: { Title: string };
+      BBText?: string;
+    };
+    try {
+      const result = await this.request<{
+        value: Version[];
+        [name: string]: unknown;
+      }>(
+        list(lists[kind]) +
+          "/items(" +
+          key(id) +
+          ")/versions?$select=VersionLabel,Created,CreatedBy/Title,BBText&$expand=CreatedBy&$top=51",
+      );
+      if (
+        !Array.isArray(result.value) ||
+        result.value.some((x) => typeof x.BBText !== "string")
+      )
+        throw new Error("history.unavailable");
+      return {
+        more:
+          result.value.length > 50 ||
+          !!result["@odata.nextLink"] ||
+          !!result["odata.nextLink"],
+        rows: result.value
+          .slice(0, 50)
+          .map((x) => ({
+            modified: x.Created,
+            label: x.VersionLabel,
+            editor: x.CreatedBy?.Title || "—",
+            text: x.BBText!,
+          })),
+      };
+    } catch (e) {
+      if ((e as Error).message === "404")
+        throw new Error("history.unavailable");
+      throw e;
+    }
+  }
+  public async search(text: string, cursor?: Cursor): Promise<SearchResult> {
+    let reason = "direct";
+    if (text.trim() && (!cursor || cursor.start !== undefined)) {
+      const ids = await Promise.all(
+        [lists.topics, lists.posts].map((name) =>
+          this.request<{ Id: string }>(list(name) + "?$select=Id").then((x) =>
+            x.Id.toLowerCase().replace(/[{}]/g, ""),
+          ),
+        ),
+      );
+      const start = cursor?.start || 0;
+      let response: SearchEnvelope | undefined;
+      try {
+        response = await this.request<SearchEnvelope>(
+          searchPath(text, start, ids),
+        );
+      } catch (e) {
+        reason = (e as Error).message;
+        if (reason !== "403" && reason !== "400") throw e;
+      }
+      if (response)
+        return hydrate(response, ids, start, (kind, keys) =>
+          this.byIds(kind, keys),
+        );
+    }
+    return {
+      ...(await this.scan(cursor?.start === undefined ? cursor : undefined)),
+      source: "fallback",
+      reason,
+    };
   }
 }
