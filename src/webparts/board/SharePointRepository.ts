@@ -7,7 +7,7 @@ import matrix from "./schema-matrix.json";
 import { Field, Metadata, Probe, SchemaReport, assess, usable } from "./schema";
 import { SearchEnvelope, searchPath, hydrate } from "./SearchIndex";
 import { HistoryPage, Protection, SearchResult } from "./model";
-import { attachmentName, Report, ReportPage } from "./model";
+import { attachmentName, Report, ReportPage, ReportDisposition } from "./model";
 import {
   Cursor,
   SearchPage,
@@ -610,16 +610,18 @@ export class SharePointRepository implements Repository {
           created: e.created,
           version: e.version,
           closed: e.title.indexOf("closed:") === 0,
+          disposition: e.title.indexOf("closed:")===0 ? (e.title.split(":")[2]==="dismissed"?"dismissed":e.title.split(":")[2]==="actioned"?"actioned":"reviewed") : undefined,
         };
       }),
       next: value.length > 20 ? value[19].Id : undefined,
     };
   }
-  public async resolve(report: Report): Promise<void> {
+  public async resolve(report: Report, disposition:ReportDisposition="reviewed"): Promise<void> {
+    if(!["reviewed","dismissed","actioned","reopen"].includes(disposition))throw Error("Invalid disposition");
     if (!report.version || report.version === "*") throw new Error("412");
     await this.request(
       list("BBReports") + "/items(" + key(report.id) + ")",
-      { Title: "closed:" + report.reply },
+      { Title: disposition==="reopen" ? "open:"+report.reply : "closed:" + report.reply + (disposition==="reviewed"?"":":"+disposition) },
       report.version,
     );
   }

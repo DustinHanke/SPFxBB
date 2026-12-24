@@ -1,3 +1,4 @@
+import { DiscussionStatus } from "./DiscussionStatus";
 import { Explore } from "./Explore";
 import { Inbox } from "./Inbox";
 import { ProfilePage } from "./ProfilePage";
@@ -528,7 +529,7 @@ function View({
   return (
     <FileSource.Provider value={repo}>
       <div
-        data-spfxbb="3.6"
+        data-spfxbb="3.7"
         data-theme={dark === undefined ? undefined : dark ? "dark" : "light"}
         className={css.board}
         lang={german ? "de" : "en"}
@@ -754,6 +755,7 @@ function View({
                       </Link>
                     )}
                   </div>
+                  {topic && !draft && <DiscussionStatus ctx={ctx} topic={topic}/>}
                   {topic && !draft && <ThreadBrief ctx={ctx} topic={topic} />}
                   {topic && prefix(topic.title) === "[Poll] " && (pollOptions(topic.body) ? <ChoicePoll ctx={ctx} topic={topic} options={pollOptions(topic.body)!}/> : community.poll)}
                   {community.notice}

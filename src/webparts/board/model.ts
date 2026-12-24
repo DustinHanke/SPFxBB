@@ -41,7 +41,7 @@ export interface Repository {
   search(text: string, cursor?: Cursor): Promise<SearchResult>;
   report(topic: number, reply: number, reason: string): Promise<void>;
   reports(before?: number): Promise<ReportPage>;
-  resolve(report: Report): Promise<void>;
+  resolve(report: Report, disposition?: ReportDisposition): Promise<void>;
   upload(file: File): Promise<string>;
   download?(name: string): Promise<Blob>;
 
@@ -153,7 +153,7 @@ export interface SignalPage {
 }
 export const reactions = ["like", "thanks", "idea"];
 export function controlTarget(target: string): boolean {
-  return target === "pin" || target === "answer" || target === "review" || target === "announce" || target === "related" || target === "archive";
+  return target === "pin" || target === "answer" || target === "review" || target === "announce" || target === "related" || target === "archive" || target === "discussion";
 }
 export function validSignal(control: boolean, target: string, value: string): void {
   if (
@@ -161,7 +161,7 @@ export function validSignal(control: boolean, target: string, value: string): vo
     (control
       ? target === "review"
         ? !/^(?:0|v1:\d{4}-\d{2}-\d{2}:[a-f0-9]{64})$/.test(value)
-        : (target === "announce" || target === "archive") ? !/^[01]$/.test(value) : target === "related" ? !(value==="0"||/^[1-9]\d*(?:,[1-9]\d*){0,4}$/.test(value)&&new Set(value.split(",")).size===value.split(",").length&&value.split(",").every(x=>Number.isSafeInteger(Number(x)))) : !/^\d+$/.test(value)
+        : target === "discussion" ? !(value==="0"||value==="resolved"||/^duplicate:[1-9]\d*$/.test(value)&&Number.isSafeInteger(Number(value.slice(10)))) : (target === "announce" || target === "archive") ? !/^[01]$/.test(value) : target === "related" ? !(value==="0"||/^[1-9]\d*(?:,[1-9]\d*){0,4}$/.test(value)&&new Set(value.split(",")).size===value.split(",").length&&value.split(",").every(x=>Number.isSafeInteger(Number(x)))) : !/^\d+$/.test(value)
       : /^helpful:[1-9]\d*:[a-f0-9]{64}$/.test(target)
         ? !["yes","no",""].some(x=>x===value)
         : /^choice:[1-9]\d*:[a-f0-9]{64}$/.test(target)
@@ -180,6 +180,7 @@ export function latest(rows: Signal[]): Signal[] {
   });
   return Array.from(result.values()).filter((r) => !!r.value);
 }
+export type ReportDisposition = "reviewed" | "dismissed" | "actioned" | "reopen";
 export interface Report {
   id: number;
   topic: number;
@@ -189,6 +190,7 @@ export interface Report {
   created: string;
   version: string;
   closed: boolean;
+  disposition?: Exclude<ReportDisposition,"reopen">;
 }
 export interface ReportPage {
   rows: Report[];

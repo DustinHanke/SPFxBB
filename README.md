@@ -1,6 +1,6 @@
 # SPFxBB
 
-Classic discussion forums for SharePoint Online. **3.6.0 · shared-audience Core edition**
+Classic discussion forums for SharePoint Online. **3.7.0 · shared-audience Core edition**
 
 Use a modern SharePoint page to host persistent discussions. Each forum groups related topics, replies and accepted answers. The web part uses the current user's SharePoint connection. No separate registration, hosted API, Graph permissions or external database is required for this edition.
 
@@ -43,6 +43,10 @@ Optional on-demand paged history scans extend recognition and admin metrics beyo
 ## 3.6 Community inbox
 
 Recent replies, manual ID-mention scan, read status and contributor forum/recognition filters. [Details](docs/COMMUNITY-3.6.md).
+
+## 3.7 Moderation triage
+
+Report disposition, reopen, bulk review, advisory discussion status and canonical duplicate links. [Details](docs/MODERATION-3.7.md).
 
 ## Try a conversation
 

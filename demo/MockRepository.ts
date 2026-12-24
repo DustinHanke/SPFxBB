@@ -24,6 +24,7 @@ import {
   attachmentName,
   Report,
   ReportPage,
+  ReportDisposition,
 } from "../src/webparts/board/model";
 import {
   Cursor,
@@ -498,12 +499,13 @@ export class MockRepository implements Repository {
       next: rows.length > 20 ? rows[19].id : undefined,
     };
   }
-  public async resolve(report: Report): Promise<void> {
+  public async resolve(report: Report, disposition:ReportDisposition="reviewed"): Promise<void> {
     if (!this.admin || this.reader) throw new Error("403");
     const rows = this.tickets(),
       r = rows.find((x) => x.id === report.id);
     if (!r || r.version !== report.version) throw new Error("412");
-    r.closed = true;
+    r.closed = disposition!=="reopen";
+    r.disposition = disposition==="reopen"?undefined:disposition;
     r.version = String(Number(r.version) + 1);
     localStorage.setItem("spfxbb.demo.reports", JSON.stringify(rows));
   }
