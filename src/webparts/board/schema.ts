@@ -78,7 +78,7 @@ export function assess(
     const name = spec.name,
       p = probes.find((x) => x.name === name);
     if (role === "reader" && name === "BBReports") {
-      if (!p || !(["403", "404"].indexOf(p.error || "") >= 0))
+      if (!p || !(["401", "403", "404"].indexOf(p.error || "") >= 0))
         issue(name, "permission.reports");
       continue;
     }
@@ -147,6 +147,8 @@ export function assess(
       }
     }
   }
+  if (marker === "" && enabled.length)
+    issue("BBSchemaVersion", "schema.unmarked", undefined, true);
   const ok = issues.every((i) => i.severity !== "error");
   return {
     issues,

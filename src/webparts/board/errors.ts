@@ -1,5 +1,17 @@
 import type { Translate } from "./Editor";
 export const errors: Record<string, [string, string]> = {
+  "schema.unmarked": [
+    "No schema version recorded. Check individual features.",
+    "Keine Schemaversion hinterlegt. Funktionen einzeln prüfen.",
+  ],
+  "request.invalid": [
+    "Check the type, index and uniqueness of BBRequestId.",
+    "Typ, Index und Eindeutigkeit von BBRequestId prüfen.",
+  ],
+  "permission.reports": [
+    "Readers can access reports.",
+    "Leser können auf Meldungen zugreifen.",
+  ],
   "400": [
     "Invalid input or query. Check the fields.",
     "Ungültige Eingabe oder Abfrage. Bitte Felder prüfen.",

@@ -204,4 +204,9 @@ export type SearchResult = SearchPage &
     | { source: "search"; total?: number }
     | { source: "fallback"; reason: string }
   );
-export type Protection = "enabled" | "legacy" | "unknown" | "invalid";
+export type Protection =
+  | "enabled"
+  | "legacy"
+  | "unknown"
+  | "denied"
+  | "invalid";

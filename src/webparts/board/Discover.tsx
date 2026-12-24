@@ -32,6 +32,7 @@ export function Search({ repo, data, t, stamp }: Context): React.ReactElement {
   async function load(
     stack: (Cursor | undefined)[],
     direct = page?.source === "fallback",
+    newSearch = false,
   ): Promise<void> {
     wait(true);
     fail("");
@@ -44,11 +45,12 @@ export function Search({ repo, data, t, stamp }: Context): React.ReactElement {
         direct &&
           page?.source === "fallback" &&
           result.source === "fallback" &&
-          stack.length > 1
+          !newSearch
           ? { ...result, reason: page.reason }
           : result,
       );
-      save(stack);
+      // Index offsets and list cursors cannot be mixed in one page stack.
+      save(result.source === "fallback" && !direct ? [undefined] : stack);
     } catch (e) {
       set(undefined);
       fail(explain(e as Error, t));
@@ -76,7 +78,7 @@ export function Search({ repo, data, t, stamp }: Context): React.ReactElement {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void load([undefined], false);
+          void load([undefined], false, true);
         }}
       >
         <label>
@@ -137,7 +139,7 @@ export function Search({ repo, data, t, stamp }: Context): React.ReactElement {
             "New posts may not be indexed yet.",
             "Neue Beiträge sind eventuell noch nicht indexiert.",
           )}{" "}
-          <button disabled={busy} onClick={() => load([undefined], true)}>
+          <button disabled={busy} onClick={() => load([undefined], true, true)}>
             {t("Search lists directly", "Listen direkt durchsuchen")}
           </button>
         </p>
@@ -202,7 +204,9 @@ export function Search({ repo, data, t, stamp }: Context): React.ReactElement {
                 disabled={busy}
                 onClick={() => load(history.slice(0, -1))}
               >
-                {t("Newer", "Neuere")}
+                {page.source === "search"
+                  ? t("Previous results", "Vorherige Treffer")
+                  : t("Newer", "Neuere")}
               </button>
             )}
             {page.next && (
@@ -210,7 +214,9 @@ export function Search({ repo, data, t, stamp }: Context): React.ReactElement {
                 disabled={busy}
                 onClick={() => load(history.concat(page.next))}
               >
-                {t("Search older posts", "Ältere Beiträge durchsuchen")}
+                {page.source === "search"
+                  ? t("Next results", "Weitere Treffer")
+                  : t("Search older posts", "Ältere Beiträge durchsuchen")}
               </button>
             )}
           </footer>

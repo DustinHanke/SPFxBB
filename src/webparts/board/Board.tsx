@@ -540,7 +540,11 @@ function View({
                         Error(
                           mode === "legacy"
                             ? "request.legacy"
-                            : "schema.unreadable",
+                            : mode === "denied"
+                              ? "permission.read"
+                              : mode === "invalid"
+                                ? "request.invalid"
+                                : "schema.unreadable",
                         ),
                         t,
                       )}

@@ -244,6 +244,7 @@ export class SharePointRepository implements Repository {
       BBParentId: key(parent),
     };
     const path = list(lists[kind]) + "/items";
+    if (requireProtection && !requestId) throw Error("request.invalid");
     if (!requestId)
       return (await this.request<{ Id: number }>(path, payload)).Id;
     if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestId))
@@ -251,6 +252,8 @@ export class SharePointRepository implements Repository {
     const mode = await this.protection(kind);
     if (mode === "legacy" && !requireProtection)
       return (await this.request<{ Id: number }>(path, payload)).Id;
+    if (mode === "denied") throw Error("permission.read");
+    if (mode === "invalid") throw Error("request.invalid");
     if (mode !== "enabled") throw new Error("schema.unreadable");
     const me = await this.request<{ Id: number }>("currentuser?$select=Id");
     try {
@@ -497,6 +500,7 @@ export class SharePointRepository implements Repository {
       throw new Error("Unexpected upload response");
     return url.href.replace(/\(/g, "%28").replace(/\)/g, "%29");
   }
+  // Site owners can still check a missing BBControls list. Require Manage Permissions on the web.
   public async canDiagnose(): Promise<boolean> {
     const web = await this.request<{
       EffectiveBasePermissions: { Low: string };
@@ -510,7 +514,12 @@ export class SharePointRepository implements Repository {
         (requestOnly ? "InternalName eq 'BBRequestId'" : "Hidden eq false") +
         "&$top=200",
     );
-    if (!Array.isArray(columns.value)) throw new Error("schema.unreadable");
+    if (
+      !Array.isArray(columns.value) ||
+      "@odata.nextLink" in columns ||
+      "odata.nextLink" in columns
+    )
+      throw new Error("schema.unreadable");
     return columns.value;
   }
   public async protection(kind: Kind): Promise<Protection> {
@@ -518,7 +527,8 @@ export class SharePointRepository implements Repository {
       const fields = await this.columns(lists[kind], true);
       if (!fields.length) return "legacy";
       return usable(fields[0]) ? "enabled" : "invalid";
-    } catch {
+    } catch (e) {
+      if ((e as Error).message === "403") return "denied";
       return "unknown";
     }
   }
@@ -573,14 +583,12 @@ export class SharePointRepository implements Repository {
           result.value.length > 50 ||
           !!result["@odata.nextLink"] ||
           !!result["odata.nextLink"],
-        rows: result.value
-          .slice(0, 50)
-          .map((x) => ({
-            modified: x.Created,
-            label: x.VersionLabel,
-            editor: x.CreatedBy?.Title || "—",
-            text: x.BBText!,
-          })),
+        rows: result.value.slice(0, 50).map((x) => ({
+          modified: x.Created,
+          label: x.VersionLabel,
+          editor: x.CreatedBy?.Title || "—",
+          text: x.BBText!,
+        })),
       };
     } catch (e) {
       if ((e as Error).message === "404")
