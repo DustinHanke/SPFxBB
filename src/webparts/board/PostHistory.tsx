@@ -155,6 +155,12 @@ export function PostHistory({
               )}
               {rows.length > 1 && choose(t("From", "Von"), from, left)}
               {choose(t("Version", "Version"), to, right)}
+              {rows[from]&&rows[to]&&kind==="topics"&&<>
+                {rows[from].title!==undefined&&rows[to].title!==undefined&&rows[from].title!==rows[to].title&&
+                  <p>{t("Title changed","Titel geändert")}: {rows[from].title} → {rows[to].title}</p>}
+                {rows[from].parent!==undefined&&rows[to].parent!==undefined&&rows[from].parent!==rows[to].parent&&
+                  <p>{t("Forum ID changed","Foren-ID geändert")}: {rows[from].parent} → {rows[to].parent}</p>}
+              </>}
               {change && (
                 <>
                   {change.whole && (
@@ -166,7 +172,7 @@ export function PostHistory({
                     </p>
                   )}
                   {!change.removed.length && !change.added.length && (
-                    <p>{t("No changes", "Keine Änderungen")}</p>
+                    <p>{t("No text changes", "Keine Textänderungen")}</p>
                   )}
                   {change.removed.length > 0 && (
                     <pre>

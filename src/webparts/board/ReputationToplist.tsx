@@ -1,3 +1,4 @@
+import { rankTitle } from "./PublicProfile";
 import * as React from "react";
 import { Badge, Button, Card, Field, Link, MessageBar, MessageBarBody, Persona, Select, Spinner, Text, Title2, Subtitle2 } from "@fluentui/react-components";
 import { ArrowClockwiseRegular } from "@fluentui/react-icons";
@@ -45,8 +46,10 @@ export function ReputationToplist({ctx,s}:{ctx:Context;s:Snapshot}):React.ReactE
       <div className={css.actions}>
        <Badge color="brand" appearance="tint">#{row.rank}</Badge>
        {row.user===data.user&&<Badge appearance="tint">{t("You","Du")}</Badge>}
+       {rankTitle(row.points,ctx.ranks)&&<Badge color="success" appearance="tint">{rankTitle(row.points,ctx.ranks)}</Badge>}
       </div>
       <Persona name={row.name} secondaryText={"#"+row.user} avatar={{color:"colorful"}}/>
+      <Link href={"#bb/person/"+row.user}>{t("Open profile","Profil öffnen")}</Link>
       <Subtitle2>{row.points} {t("reputation points","Reputationspunkte")}</Subtitle2>
       <Text>{row.helpful} {t("helpful article votes","hilfreiche Artikelstimmen")}</Text>
       <Text>{row.reactions} {t("insightful/thanks reactions","Hilfreich-/Danke-Reaktionen")}</Text>

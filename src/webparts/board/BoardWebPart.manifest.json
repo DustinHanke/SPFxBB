@@ -6,16 +6,28 @@
   "version": "*",
   "manifestVersion": 2,
   "requiresCustomScript": false,
-  "supportedHosts": ["SharePointWebPart", "TeamsTab"],
+  "supportedHosts": [
+    "SharePointWebPart",
+    "TeamsTab"
+  ],
   "supportsThemeVariants": true,
   "preconfiguredEntries": [
     {
       "groupId": "1edbd9a8-0bfb-4aa2-9afd-14b8c45dd489",
-      "group": { "default": "Community" },
-      "title": { "default": "SPFxBB" },
-      "description": { "default": "Community discussion board" },
+      "group": {
+        "default": "Community"
+      },
+      "title": {
+        "default": "SPFxBB"
+      },
+      "description": {
+        "default": "Community discussion board"
+      },
       "officeFabricIconFontName": "Forum",
-      "properties": {"canonicalPage": ""}
+      "properties": {
+        "canonicalPage": "",
+        "rankConfig": ""
+      }
     }
   ]
 }

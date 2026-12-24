@@ -1,3 +1,5 @@
+import type {RankDefinition} from "./PublicProfile";
+import { archivedIds } from "./Archive";
 import { PersonalSync } from "./PersonalSync";
 import {
   Combobox,
@@ -45,6 +47,7 @@ export interface Context {
   t: Translate;
   stamp: (date: string) => string;
   shareBase?: string;
+  ranks?:RankDefinition[];
 }
 export function Search({ repo, data, t, stamp }: Context): React.ReactElement {
   const [query, setQuery] = useState(""),
@@ -481,12 +484,13 @@ export function Pins({
     let active = true;
     async function read(): Promise<void> {
       const res = await repo.signals(0, true);
+      const archived=archivedIds(res);
       const newest = new Map<number, Signal>();
       res.rows.forEach((x) => {
         if (x.target === "pin" && !newest.has(x.topic)) newest.set(x.topic, x);
       });
       const ids = Array.from(newest.values())
-        .filter((x) => x.value === "1")
+        .filter((x) => x.value === "1" && !archived.has(x.topic))
         .map((x) => x.topic);
       const topics = await repo.topics(ids.slice(0, chunk));
       if (active) {

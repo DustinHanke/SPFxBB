@@ -1,3 +1,4 @@
+import type { PublicProfileData, PublicProfileRecord } from "./PublicProfile";
 import type { DirectoryProfileData } from "./DirectoryProfile";
 import type { PersonalState, PersonalRecord } from "./PersonalState";
 export interface Forum {
@@ -71,8 +72,11 @@ export interface Repository {
   ): Promise<number>;
   update(kind: Kind, item: Entry, body: string): Promise<void>;
   moveTopic(item: Entry, destination: number): Promise<void>;
+  renameTopic(item: Entry, displayTitle: string): Promise<void>;
   personalState(): Promise<PersonalRecord|null>;
   directoryProfile(user:number): Promise<DirectoryProfileData>;
+  publicProfile(user:number):Promise<PublicProfileRecord|null>;
+  savePublicProfile(profile:PublicProfileData,previous:PublicProfileRecord|null):Promise<void>;
   savePersonalState(state: PersonalState, previous: PersonalRecord|null): Promise<void>;
 }
 export const size = 10;
@@ -80,6 +84,11 @@ export function clean(value: string, max = 10000): string {
   const s = value.trim();
   if (!s || s.length > max) throw new Error("Invalid length");
   return s;
+}
+// A title rename preserves an existing poll/question/guide type prefix.
+export function renamedTopicTitle(old:string,display:string):string{
+ const type=/^(?:\[Q\] |\[Guide\] |\[Poll\] )/.exec(old)?.[0]||"";
+ return type+clean(display,180-type.length);
 }
 export function pageOf(rows: Entry[]): Page {
   return {
@@ -132,6 +141,9 @@ export interface Signal {
   target: string;
   value: string;
   version: string;
+  created?:string;
+  modified?:string;
+  author?:string;
 }
 export interface SignalPage {
   rows: Signal[];
@@ -139,7 +151,7 @@ export interface SignalPage {
 }
 export const reactions = ["like", "thanks", "idea"];
 export function controlTarget(target: string): boolean {
-  return target === "pin" || target === "answer" || target === "review" || target === "announce" || target === "related";
+  return target === "pin" || target === "answer" || target === "review" || target === "announce" || target === "related" || target === "archive";
 }
 export function validSignal(control: boolean, target: string, value: string): void {
   if (
@@ -147,7 +159,7 @@ export function validSignal(control: boolean, target: string, value: string): vo
     (control
       ? target === "review"
         ? !/^(?:0|v1:\d{4}-\d{2}-\d{2}:[a-f0-9]{64})$/.test(value)
-        : target === "announce" ? !/^[01]$/.test(value) : target === "related" ? !(value==="0"||/^[1-9]\d*(?:,[1-9]\d*){0,4}$/.test(value)&&new Set(value.split(",")).size===value.split(",").length&&value.split(",").every(x=>Number.isSafeInteger(Number(x)))) : !/^\d+$/.test(value)
+        : (target === "announce" || target === "archive") ? !/^[01]$/.test(value) : target === "related" ? !(value==="0"||/^[1-9]\d*(?:,[1-9]\d*){0,4}$/.test(value)&&new Set(value.split(",")).size===value.split(",").length&&value.split(",").every(x=>Number.isSafeInteger(Number(x)))) : !/^\d+$/.test(value)
       : /^helpful:[1-9]\d*:[a-f0-9]{64}$/.test(target)
         ? !["yes","no",""].some(x=>x===value)
         : /^choice:[1-9]\d*:[a-f0-9]{64}$/.test(target)
@@ -211,6 +223,8 @@ export interface Revision {
   modified: string;
   editor: string;
   text: string;
+  title?:string;
+  parent?:number;
 }
 export interface HistoryPage {
   rows: Revision[];

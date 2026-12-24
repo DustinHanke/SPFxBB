@@ -1,3 +1,5 @@
+import { PublicProfileData,PublicProfileRecord,validPublicProfile } from "../src/webparts/board/PublicProfile";
+import { renamedTopicTitle } from "../src/webparts/board/model";
 import type {DirectoryProfileData} from "../src/webparts/board/DirectoryProfile";
 import {PersonalState,PersonalRecord,validatePersonalState} from "../src/webparts/board/PersonalState";
 import {
@@ -14,6 +16,7 @@ function revision(row: Entry): Revision {
     text: row.body,
     modified: row.modified,
     editor: row.author,
+    title:row.title,parent:row.parent,
   };
 }
 import {
@@ -314,6 +317,16 @@ export class MockRepository implements Repository {
     if([1,2,3,4,5].indexOf(user)<0)throw Error("404");
     return {position:"Demo contributor",department:"Fictional example department"};
   }
+  public async publicProfile(user:number):Promise<PublicProfileRecord|null>{
+    const raw=localStorage.getItem("spfxbb.demo.public.profile."+user);
+    return raw?JSON.parse(raw):null;
+  }
+  public async savePublicProfile(profile:PublicProfileData,previous:PublicProfileRecord|null):Promise<void>{
+    if(this.reader||previous&&previous.owner!==1)throw Error("403");
+    const current=await this.publicProfile(1);
+    if(!current&&previous||current&&(!previous||previous.id!==current.id||previous.version!==current.version))throw Error("412");
+    localStorage.setItem("spfxbb.demo.public.profile.1",JSON.stringify({id:1,owner:1,name:"Jamie Morgan",version:String(Number(current?.version||"0")+1),profile:validPublicProfile(profile)}));
+  }
   public async personalState():Promise<PersonalRecord|null>{
     const raw=localStorage.getItem("spfxbb.demo.personal.cloud");
     return raw?JSON.parse(raw):null;
@@ -324,6 +337,18 @@ export class MockRepository implements Repository {
     if(!current&&previous||current&&(!previous||previous.owner!==1||previous.id!==current.id||previous.version!==current.version))throw Error("412");
     localStorage.setItem("spfxbb.demo.personal.cloud",JSON.stringify({id:1,owner:1,version:String(Number(current?.version||"0")+1),state:validatePersonalState(state)}));
   }
+  public async renameTopic(item:Entry,displayTitle:string):Promise<void>{
+    if(this.reader||(!this.admin&&item.owner!==1))throw Error("403");
+    const db=this.read(),row=db.topics.find(x=>x.id===item.id);
+    if(!row)throw Error("404");
+    if(row.version!==item.version||row.parent!==item.parent)throw Error("412");
+    if(!this.admin&&row.owner!==1)throw Error("403");
+    const history=db.history||(db.history={});
+    history["topics"+row.id]=[revision(row),...(history["topics"+row.id]||[])].slice(0,50);
+    row.title=renamedTopicTitle(row.title,displayTitle);
+    row.version=String(Number(row.version)+1);row.modified=new Date().toISOString();
+    localStorage.setItem(key,JSON.stringify(db));
+  }
   public async moveTopic(item:Entry,destination:number):Promise<void>{
     if(this.reader||!this.admin)throw Error("403");
     const board=await this.open();
@@ -332,6 +357,8 @@ export class MockRepository implements Repository {
     const db=this.read(),row=db.topics.find(x=>x.id===item.id);
     if(!row)throw Error("404");
     if(row.version!==item.version||row.parent!==item.parent)throw Error("412");
+    const history=db.history||(db.history={});
+    history["topics"+row.id]=[revision(row),...(history["topics"+row.id]||[])].slice(0,50);
     row.parent=destination;row.version=String(Number(row.version)+1);row.modified=new Date().toISOString();
     localStorage.setItem(key,JSON.stringify(db));
   }
@@ -388,6 +415,7 @@ export class MockRepository implements Repository {
       if (row.version !== previous.version) throw new Error("412");
       row.version = String(Number(row.version) + 1);
       row.value = value;
+      row.modified=new Date().toISOString();
     } else
       rows.push({
         topic,
@@ -396,6 +424,7 @@ export class MockRepository implements Repository {
         target,
         value,
         version: "1",
+        author:"Jamie Morgan",created:new Date().toISOString(),modified:new Date().toISOString(),
       });
     db[field] = rows;
     localStorage.setItem(key, JSON.stringify(db));

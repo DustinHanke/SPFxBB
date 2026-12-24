@@ -1,3 +1,5 @@
+import { acceptsPublicProfileStore, parsePublicProfile, validPublicProfile, PublicProfileData, PublicProfileRecord } from "./PublicProfile";
+import { renamedTopicTitle } from "./model";
 import { DirectoryProfileData, normalizeProperty, sameTenantPhoto } from "./DirectoryProfile";
 import { acceptsPersonalStore, parsePersonalState, validatePersonalState, PersonalState, PersonalRecord, PersonalMetadata, PersonalField } from "./PersonalState";
 import matrix from "./schema-matrix.json";
@@ -339,6 +341,40 @@ export class SharePointRepository implements Repository {
     const [department,position,photo]=await Promise.all([get("Department"),get("Title"),get("PictureURL")]);
     return {department:normalizeProperty(department),position:normalizeProperty(position),photo:sameTenantPhoto(photo,this.url)};
   }
+  private async profileRead(user:number):Promise<{me:number;write:boolean;record:PublicProfileRecord|null}>{
+    key(user);
+    const path=list("BBProfiles");
+    const [me,meta,fields]=await Promise.all([
+      this.request<{Id:number}>("currentuser?$select=Id"),
+      this.request<PersonalMetadata>(path+"?$select=BaseTemplate,ReadSecurity,WriteSecurity,EnableVersioning,EffectiveBasePermissions"),
+      this.request<{value:PersonalField[]}>(path+"/fields?$select=InternalName,TypeAsString,Indexed,EnforceUniqueValues&$filter=InternalName eq 'Title' or InternalName eq 'BBText'")
+    ]);
+    if(!Number.isSafeInteger(me.Id)||me.Id<1||!acceptsPublicProfileStore(meta,fields.value))throw Error("profile.config");
+    const title="user-"+user,write=(Number(meta.EffectiveBasePermissions.Low)&6)===6;
+    type Row={Id:number;Title:string;BBText:string;Author:{Id:number;Title:string};"@odata.etag"?:string;"odata.etag"?:string};
+    const select="?$select=Id,Title,BBText,Author/Id,Author/Title&$expand=Author";
+    const rows=await this.request<{value:Row[];"@odata.nextLink"?:string;"odata.nextLink"?:string}>(path+"/items"+select+"&$filter=Title eq '"+title+"' and Author/Id eq "+user+"&$top=2");
+    if(rows.value.length>1||rows["@odata.nextLink"]||rows["odata.nextLink"])throw Error("profile.conflict");
+    if(!rows.value.length)return {me:me.Id,write,record:null};
+    const id=key(rows.value[0].Id);
+    let version="";
+    const item=await this.request<Row>(path+"/items("+id+")"+select,undefined,undefined,h=>{version=h?.get("ETag")||"";});
+    if(item.Id!==id||item.Title!==title||item.Author?.Id!==user)throw Error("403");
+    const etag=item["@odata.etag"]||item["odata.etag"]||version;
+    if(!etag?.trim()||etag.trim()==="*")throw Error("Missing ETag");
+    return {me:me.Id,write,record:{id,owner:user,name:item.Author.Title,version:etag,profile:parsePublicProfile(item.BBText)}};
+  }
+  public async publicProfile(user:number):Promise<PublicProfileRecord|null>{try{return (await this.profileRead(user)).record;}catch(e){if((e as Error).message==="404")throw Error("profile.config");throw e;}}
+  public async savePublicProfile(profile:PublicProfileData,previous:PublicProfileRecord|null):Promise<void>{
+    const payload=JSON.stringify(validPublicProfile(profile));
+    const me=await this.request<{Id:number}>("currentuser?$select=Id");
+    const current=await this.profileRead(key(me.Id));
+    const {record}=current;
+    if(current.me!==me.Id||!current.write||previous&&previous.owner!==me.Id)throw Error("403");
+    if(!record&&previous||record&&(!previous||previous.id!==record.id||previous.version!==record.version))throw Error("412");
+    if(record)await this.request(list("BBProfiles")+"/items("+record.id+")",{BBText:payload},record.version);
+    else await this.request(list("BBProfiles")+"/items",{Title:"user-"+me.Id,BBText:payload});
+  }
   private async personalRead():Promise<{user:number;write:boolean;record:PersonalRecord|null}>{
     const path=list("BBPersonal");
     const [me,meta,fields]=await Promise.all([
@@ -370,6 +406,15 @@ export class SharePointRepository implements Repository {
     if(!record&&previous||record&&(!previous||previous.owner!==user||previous.id!==record.id||previous.version!==record.version))throw Error("412");
     if(record)await this.request(list("BBPersonal")+"/items("+record.id+")",{BBText:payload},record.version);
     else await this.request(list("BBPersonal")+"/items",{Title:"user-"+user,BBText:payload});
+  }
+  public async renameTopic(item:Entry,displayTitle:string):Promise<void>{
+    const version=item.version?.trim();
+    if(!version||version==="*")throw Error("Missing ETag");
+    const board=await this.open();
+    if(!board.admin&&!(board.edit&&board.user===item.owner))throw Error("403");
+    if(!board.forums.some(f=>f.id===item.parent))throw Error("404");
+    const title=renamedTopicTitle(item.title,displayTitle);
+    await this.request(list(lists.topics)+"/items("+key(item.id)+")",{Title:title},version);
   }
   public async moveTopic(item: Entry, destination: number): Promise<void> {
     const version=item.version?.trim();
@@ -442,7 +487,7 @@ export class SharePointRepository implements Repository {
   public async signals(topic: number, control: boolean): Promise<SignalPage> {
     const rows = await this.request<{ value: Row[]; "@odata.nextLink"?: string; "odata.nextLink"?: string }>(
       list(control ? "BBControls" : "BBReactions") +
-        "/items?$select=Id,Title,BBParentId,BBText,Author/Id&$expand=Author" +
+        "/items?$select=Id,Title,BBParentId,BBText,Created,Modified,Author/Id,Author/Title&$expand=Author" +
         (topic ? "&$filter=BBParentId eq " + key(topic) : "") +
         "&$orderby=Id desc&$top=501",
     );
@@ -452,6 +497,7 @@ export class SharePointRepository implements Repository {
         topic: row.BBParentId,
         id: row.Id,
         user: row.Author.Id,
+        author: row.Author.Title, created: row.Created, modified: row.Modified,
         target: row.Title,
         value: row.BBText === "-" ? "" : row.BBText || "",
         version: row["@odata.etag"] || row["odata.etag"] || "",
@@ -649,17 +695,15 @@ export class SharePointRepository implements Repository {
       Created: string;
       CreatedBy?: { Title: string };
       BBText?: string;
+      Title?:string;
+      BBParentId?:number;
     };
     try {
-      const result = await this.request<{
-        value: Version[];
-        [name: string]: unknown;
-      }>(
-        list(lists[kind]) +
-          "/items(" +
-          key(id) +
-          ")/versions?$select=VersionLabel,Created,CreatedBy/Title,BBText&$expand=CreatedBy&$top=51",
-      );
+      const path=list(lists[kind])+"/items("+key(id)+")/versions?$select=VersionLabel,Created,CreatedBy/Title,BBText";
+      type Result={value:Version[];[name:string]:unknown};
+      let result:Result;
+      try{result=await this.request<Result>(path+",Title,BBParentId&$expand=CreatedBy&$top=51");}
+      catch(e){if((e as Error).message!=="400")throw e;result=await this.request<Result>(path+"&$expand=CreatedBy&$top=51");}
       if (
         !Array.isArray(result.value) ||
         result.value.some((x) => typeof x.BBText !== "string")
@@ -675,6 +719,8 @@ export class SharePointRepository implements Repository {
           label: x.VersionLabel,
           editor: x.CreatedBy?.Title || "—",
           text: x.BBText!,
+          ...(typeof x.Title==="string"?{title:x.Title}:{}),
+          ...(Number.isSafeInteger(x.BBParentId)?{parent:x.BBParentId}:{}),
         })),
       };
     } catch (e) {

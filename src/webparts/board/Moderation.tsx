@@ -1,5 +1,6 @@
+import { archivedIds } from "./Archive";
 import * as React from "react";
-import { Badge, Button, Card, Field, Link, MessageBar, MessageBarBody, Select, Subtitle2, Text } from "@fluentui/react-components";
+import { Badge, Button, Card, Field, Input, Link, MessageBar, MessageBarBody, Select, Subtitle2, Text } from "@fluentui/react-components";
 import type { Context } from "./Discover";
 import type { Entry, SignalPage } from "./model";
 import { topicName } from "./CommunityHub";
@@ -21,7 +22,7 @@ export function Announcements({ctx}:{ctx:Context}):React.ReactElement|null{
  React.useEffect(()=>{
   let active=true;
   void (async()=>{
-   try{const control=await repo.signals(0,true),ids=announcementIds(control);
+   try{const control=await repo.signals(0,true),archived=archivedIds(control),ids=announcementIds(control).filter(id=>!archived.has(id));
     const topics=await repo.topics(ids), allowed=new Set(data.forums.map(f=>f.id));
     if(active){set(ids.map(id=>topics.find(x=>x.id===id&&allowed.has(x.parent))).filter((x):x is Entry=>!!x));limited(control.partial);}
    }catch{if(active)fail(true);}
@@ -65,6 +66,32 @@ export function MoveTopic({ctx,topic}:{ctx:Context;topic:Entry}):React.ReactElem
    <div className={css.actions}>
     <Button appearance="primary" disabled={!destination||busy} onClick={()=>void move()}>{t("Confirm move","Verschieben bestätigen")}</Button>
     <Button disabled={busy} onClick={()=>toggle(false)}>{t("Cancel move","Verschieben abbrechen")}</Button>
+   </div>
+   {error&&<MessageBar intent="error"><MessageBarBody>{error}</MessageBarBody></MessageBar>}
+  </Card>}
+ </div>;
+}
+
+export function RenameTopic({ctx,topic,onSaved}:{ctx:Context;topic:Entry;onSaved:()=>void}):React.ReactElement|null{
+ const {repo,data,t}=ctx;
+ const [open,toggle]=React.useState(false),[title,name]=React.useState(topicName(topic.title)),[busy,wait]=React.useState(false),[error,fail]=React.useState("");
+ const lock=React.useRef(false);
+ if(!data.admin&&!(data.edit&&data.user===topic.owner))return null;
+ async function save():Promise<void>{
+  if(lock.current||!title.trim()||title.trim()===topicName(topic.title))return;
+  lock.current=true;wait(true);fail("");
+  try{await repo.renameTopic(topic,title);onSaved();}
+  catch(e){fail(explain(e as Error,t));}
+  finally{lock.current=false;wait(false);}
+ }
+ return <div>
+  <Button type="button" aria-expanded={open} onClick={()=>toggle(!open)}>{t("Rename topic","Thema umbenennen")}</Button>
+  {open&&<Card appearance="outline">
+   <Field label={t("New topic title","Neuer Thementitel")}><Input value={title} maxLength={180} onChange={(_,choice)=>name(choice.value)} disabled={busy}/></Field>
+   <Text size={200}>{t("The topic type, ID, replies and links are retained.","Themenart, ID, Antworten und Links bleiben erhalten.")}</Text>
+   <div className={css.actions}>
+    <Button appearance="primary" disabled={busy||!title.trim()||title.trim()===topicName(topic.title)} onClick={()=>void save()}>{t("Save topic title","Thementitel speichern")}</Button>
+    <Button disabled={busy} onClick={()=>toggle(false)}>{t("Cancel rename","Umbenennen abbrechen")}</Button>
    </div>
    {error&&<MessageBar intent="error"><MessageBarBody>{error}</MessageBarBody></MessageBar>}
   </Card>}

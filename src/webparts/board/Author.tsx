@@ -50,6 +50,7 @@ export function Author({
   return (
     <aside className={css.profile}>
       <strong>{item.author}</strong>
+      {item.owner>0&&<Link href={"#bb/person/"+item.owner}>{t("Open profile","Profil öffnen")}</Link>}
       <DirectoryProfile repo={repo} id={item.owner} name={item.author} t={t}/>
       <span>
         {snapshot.partial

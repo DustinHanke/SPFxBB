@@ -1,3 +1,4 @@
+import { parseRanks,defaultRanks } from "./PublicProfile";
 import { IPropertyPaneConfiguration, PropertyPaneTextField } from "@microsoft/sp-property-pane";
 import { boardPage } from "./BoardUrl";
 import { ThemeProvider } from "@microsoft/sp-component-base";
@@ -8,7 +9,7 @@ import { BaseClientSideWebPart } from "@microsoft/sp-webpart-base";
 import { Board } from "./Board";
 import { SharePointRepository } from "./SharePointRepository";
 
-export default class BoardWebPart extends BaseClientSideWebPart<{canonicalPage?:string}> {
+export default class BoardWebPart extends BaseClientSideWebPart<{canonicalPage?:string;rankConfig?:string}> {
   private dark?: boolean;
   private themes?: ThemeProvider;
   protected async onInit(): Promise<void> {
@@ -44,6 +45,7 @@ export default class BoardWebPart extends BaseClientSideWebPart<{canonicalPage?:
         repo: this.repo,
         shareBase: configured ?? (teams ? "" : undefined),
         teamsHost:teams,
+        ranks:parseRanks(this.properties.rankConfig||"")||defaultRanks,
         dark: this.dark,
         theme: this.themes?.tryGetThemeV2(),
         german: /^de/i.test(pageContext.cultureInfo.currentUICultureName),
@@ -57,6 +59,12 @@ export default class BoardWebPart extends BaseClientSideWebPart<{canonicalPage?:
         label:de?"Forumsseite für Freigabelinks":"Canonical board page for sharing",
         description:de?"Gleiche SharePoint-Website. In Teams für externe Links erforderlich.":"Same SharePoint web. Required for external links in Teams.",
         onGetErrorMessage:value=>!value||boardPage(value,this.context.pageContext.web.absoluteUrl)?"":de?"Gültige Site Pages URL derselben Website eingeben.":"Enter a valid same-web Site Pages URL."
+      }),
+      PropertyPaneTextField("rankConfig",{
+        multiline:true,
+        label:de?"Anerkennungsränge (JSON)":"Recognition ranks (JSON)",
+        description:de?"Optionale Mindestpunkte und Bezeichnungen; keine Berechtigungen.":"Optional array of minimum points and labels; not permissions.",
+        onGetErrorMessage:value=>parseRanks(value||"")?"":de?"Gültiges JSON mit eindeutigen positiven Mindestpunkten und Bezeichnungen eingeben.":"Enter valid JSON with unique positive minima and labels."
       })
     ]}]}]};
   }

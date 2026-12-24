@@ -56,7 +56,12 @@ export function useCommunity(
     fail(false);
     try {
       const control = controlTarget(target);
-      await repo.signal(id, target, value, previous);
+      if(control){
+        // New owner actions append records. Avoid knowingly overwriting a stale decision.
+        const current=await repo.signals(id,true),latest=controls(current.rows,target);
+        if(current.partial||latest?.id!==previous?.id||latest?.value!==previous?.value)throw Error("412");
+        await repo.signal(id,target,value);
+      }else await repo.signal(id,target,value,previous);
       const result = await repo.signals(id, control);
       if (control) admin(result);
       else react(result);
@@ -184,6 +189,8 @@ export function useCommunity(
     pin:
       t &&
       command("pin", "1", t("Pin topic", "Anheften"), t("Unpin", "Loslösen")),
+    archive: t && command("archive","1",t("Archive topic","Thema archivieren"),t("Restore archived topic","Archiviertes Thema wiederherstellen")),
+    archived: controlsPage?.rows && controls(controlsPage.rows,"archive")?.value==="1",
     announce: t && command("announce","1",t("Announce across board","Im gesamten Forum ankündigen"),t("Remove announcement","Ankündigung entfernen")),
     notice:
       t &&

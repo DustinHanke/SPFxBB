@@ -1,6 +1,6 @@
 # SPFxBB
 
-Classic discussion forums for SharePoint Online. **3.3.0 · shared-audience Core edition**
+Classic discussion forums for SharePoint Online. **3.4.0 · shared-audience Core edition**
 
 Use a modern SharePoint page to host persistent discussions. Each forum groups related topics, replies and accepted answers. The web part uses the current user's SharePoint connection. No separate registration, hosted API, Graph permissions or external database is required for this edition.
 
@@ -31,6 +31,10 @@ Manual SharePoint-backed personal-state sync, on-demand directory profile lookup
 ## 3.3 Contributor recognition
 
 The People page links to a transparent reputation toplist, with +1 for received current-revision helpful votes and insightful/thanks reactions, +3 for eligible accepted answers. No points balance is stored; self-votes, removed votes, stale revisions and inaccessible sources do not count. [Scoring rules and limits](docs/REPUTATION-3.3.md).
+
+## 3.4 Moderation and profiles
+
+Reversible organizational archives, title renaming with version checks, owner moderation workspace and recent activity export, contributor profile pages with optional self-authored public bios/interests and configurable recognition ranks. [Details, provisioning and limits](docs/MODERATION-PROFILES-3.4.md).
 
 ## Try a conversation
 

@@ -1,8 +1,12 @@
+import { ProfilePage } from "./ProfilePage";
+import type { RankDefinition } from "./PublicProfile";
+import { ModerationHistory } from "./ModerationHistory";
+import { archivedIds } from "./Archive";
 import { ReputationToplist } from "./ReputationToplist";
 import { ComposeTools } from "./ComposeTools";
 import { ChoiceEditor, ChoicePoll, parseChoiceText, pollOptions, pollBody, encodePoll } from "./ChoicePoll";
 import { draftStorageKey, readDeviceDraft, writeDeviceDraft, clearDeviceDraft } from "./DeviceDrafts";
-import { Announcements, MoveTopic } from "./Moderation";
+import { Announcements, MoveTopic, RenameTopic } from "./Moderation";
 import { ForumManager } from "./ForumManager";
 import { MyActivity } from "./MyActivity";
 import { ThreadBrief } from "./ThreadBrief";
@@ -87,6 +91,7 @@ interface Props {
   german: boolean;
   shareBase?: string;
   teamsHost?: boolean;
+  ranks?:RankDefinition[];
 }
 interface Screen {
   data: BoardData;
@@ -139,6 +144,7 @@ function View({
   german,
   shareBase,
   teamsHost,
+  ranks,
   hash,
   drafts,
 }: Props & {
@@ -147,6 +153,8 @@ function View({
 }): React.ReactElement {
   const t = (en: string, de: string): string => (german ? de : en);
   const route = /^#bb\/(\d+)(?:\/(\d+))?(?:\/(\d+))?$/.exec(hash);
+  const person=/^#bb\/person\/([1-9]\d*)$/.exec(hash);
+  const profileUser=person&&Number.isSafeInteger(Number(person[1]))?Number(person[1]):0;
   const f = Number(route?.[1] || 0),
     id = Number(route?.[2] || 0),
     after = Number(route?.[3] || 0);
@@ -195,6 +203,8 @@ function View({
   const customChoices=parseChoiceText(choiceText);
   const pollDraft=!!draft&&draft.kind==="topics"&&prefix(draft.item?.title||title)==="[Poll] ";
   const [snapshot, setSnapshot] = useState<Snapshot>();
+  const [archivePage,setArchivePage]=useState<import("./model").SignalPage>();
+  const [archiveFailed,archiveFail]=useState(false),[showArchived,showArchive]=useState(false);
   const [profile, setProfile] = useState<string>();
   const [, bump] = useState(0);
   const changed = (): void => bump((v) => v + 1);
@@ -233,6 +243,10 @@ function View({
         : { entries: [] };
       if (!active) return;
       setScreen({ data, page, topic });
+      if(f&&!id){
+        setArchivePage(undefined);archiveFail(false);
+        void repo.signals(0,true).then(value=>{if(active)setArchivePage(value)}).catch(()=>{if(active)archiveFail(true)});
+      }
       if (id) {
         const rows = page.entries;
         remember(
@@ -251,7 +265,7 @@ function View({
               if (
                 hash === "#bb/people" ||
                 hash === "#bb/digest" ||
-                hash === "#bb/knowledge" || hash === "#bb/mine" || hash === "#bb/reputation"
+                hash === "#bb/knowledge" || hash === "#bb/mine" || hash === "#bb/reputation" || hash === "#bb/profile" || !!profileUser
               )
                 fail(t("Activity unavailable", "Aktivität nicht verfügbar"));
             }
@@ -362,11 +376,13 @@ function View({
     }
   }
   const data = screen?.data;
-  const ctx: Context | undefined = data ? { data, repo, t, stamp, shareBase } : undefined;
+  const ctx: Context | undefined = data ? { data, repo, t, stamp, shareBase, ranks } : undefined;
   const community = useCommunity(ctx, id, revision);
   const pending = ctx ? notifications(ctx, snapshot).length : 0;
   const forum = data?.forums.find((x) => x.id === f);
   const page = screen?.page;
+  const archive=archivedIds(archivePage);
+  const displayed=page?.entries.filter(row=>!!id||showArchived||!archive.has(row.id))||[];
   const topic = screen?.topic;
   const matches =
     data?.forums.filter(
@@ -510,7 +526,7 @@ function View({
   return (
     <FileSource.Provider value={repo}>
       <div
-        data-spfxbb="3.3"
+        data-spfxbb="3.4"
         data-theme={dark === undefined ? undefined : dark ? "dark" : "light"}
         className={css.board}
         lang={german ? "de" : "en"}
@@ -629,7 +645,9 @@ function View({
             <SkeletonItem size={64} />
           </Skeleton>
         )}
-        {ctx && hash === "#bb/reputation" ? (
+        {ctx&&(hash==="#bb/profile"||profileUser>0)?(
+          snapshot?<ProfilePage ctx={ctx} s={snapshot} user={profileUser||ctx.data.user}/>:!failure&&<p role="status">{t("Loading…","Laden…")}</p>
+        ) : ctx && hash === "#bb/reputation" ? (
           snapshot ? <ReputationToplist ctx={ctx} s={snapshot}/> : !failure && <p role="status">{t("Loading…", "Laden…")}</p>
         ) : ctx && hash === "#bb/mine" ? (
           snapshot ? <MyActivity ctx={ctx} s={snapshot} /> : !failure && <p role="status">{t("Loading…", "Laden…")}</p>
@@ -663,6 +681,7 @@ function View({
         ) : ctx && hash === "#bb/setup" && data?.admin ? (
           <>
             {snapshot && <AdminDashboard ctx={ctx} s={snapshot} />}
+            <ModerationHistory ctx={ctx}/>
             <ForumManager ctx={ctx} onSaved={refresh} />
             <Setup ctx={ctx} />
             <Queue ctx={ctx} />
@@ -717,6 +736,9 @@ function View({
                     {topic && <Share topic={topic} t={t} demo={!!demo} base={shareBase} />}
                     {community.pin}
                     {community.announce}
+                    {community.archive}
+                    {community.archived&&<Badge appearance="tint">{t("Archived","Archiviert")}</Badge>}
+                    {topic&&!draft&&<RenameTopic ctx={ctx} topic={topic} onSaved={refresh}/>}
                     {topic && !draft && <MoveTopic ctx={ctx} topic={topic} />}
                     {community.answer > 0 && (
                       <Link href={link(f, id, community.answer - 1)}>
@@ -888,7 +910,11 @@ function View({
                 ? t("Replies", "Antworten")
                 : t("Topics · newest first", "Themen · neueste zuerst")}
             </Subtitle2>
-            {page.entries.map((item) =>
+            {!id&&<div className={css.actions}>
+              <Checkbox checked={showArchived} label={t("Include archived discussions","Archivierte Diskussionen einschließen")} onChange={(_,d)=>showArchive(d.checked===true)}/>
+              {(archiveFailed||archivePage?.partial)&&<small>{t("Archive status may be incomplete.","Archivstatus möglicherweise unvollständig.")}</small>}
+            </div>}
+            {displayed.map((item) =>
               id ? (
                 post(item, "posts")
               ) : (
@@ -901,6 +927,7 @@ function View({
                   />
                   <div>
                     <strong>{item.title}</strong>
+                    {archive.has(item.id)&&<Badge appearance="tint">{t("Archived","Archiviert")}</Badge>}
                     <span>
                       {item.author} · {stamp(item.created)}
                     </span>
@@ -910,11 +937,11 @@ function View({
                 </Link>
               ),
             )}
-            {!page.entries.length && (
+            {!displayed.length && (
               <p>
                 {id
                   ? t("No replies yet.", "Noch keine Antworten.")
-                  : t("No topics yet.", "Noch keine Themen.")}
+                  : t("No topics in this view.", "Keine Themen in dieser Ansicht.")}
               </p>
             )}
           </section>

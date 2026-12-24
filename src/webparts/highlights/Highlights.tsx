@@ -46,7 +46,7 @@ export function Highlights(props: Props): React.ReactElement {
     let current = true;
     set({loading: configured});
     if (configured) {
-      void Promise.all([repo.open(), repo.snapshot(), (mode === "questions" || mode === "knowledge") ? repo.signals(0, true) : Promise.resolve(undefined)])
+      void Promise.all([repo.open(), repo.snapshot(), repo.signals(0, true).catch(()=>undefined)])
         .then(([data, snapshot, controls]) => {
           if (current) set({loading:false, data: highlights(snapshot, data.forums, mode, count, controls, forumId)});
         }).catch((error: unknown) => { if (current) set({loading:false, error}); });

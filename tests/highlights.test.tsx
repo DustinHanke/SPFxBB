@@ -58,3 +58,8 @@ it("shows guides and solution candidates scoped to visible forums",()=>{
  expect(highlights(snapshot,forums,"knowledge",5,controls).rows.map(r=>r.topic.id)).toEqual([2]);
  expect(highlights(snapshot,forums,"knowledge",5,controls,99).rows).toEqual([]);
 });
+it("excludes known archived topics from every highlights mode",()=>{
+ const archived={...controls,rows:[...controls.rows,{id:5,topic:2,user:3,target:"archive",value:"1",version:"1"}]};
+ expect(highlights(snapshot,forums,"active",20,archived).rows.some(x=>x.topic.id===2)).toBe(false);
+ expect(highlights(snapshot,forums,"knowledge",20,archived).rows).toEqual([]);
+});

@@ -1,3 +1,4 @@
+import { archivedIds } from "../board/Archive";
 import { activity, Snapshot, Summary } from "../board/activity";
 import type { Forum, SignalPage } from "../board/model";
 import { answers } from "../board/Knowledge";
@@ -32,14 +33,15 @@ export function highlights(
   const catalog = new Map(forums.filter(f => !forumId || f.id === forumId).map((forum) => [forum.id, forum]));
   const stats = activity(snapshot).threads;
   const statusUnknown = mode === "questions" && (!controls || controls.partial);
-  const partial = snapshot.partial || statusUnknown || (mode === "knowledge" && (!controls || controls.partial));
+  const partial = snapshot.partial || statusUnknown || !controls || controls.partial;
+  const archived=archivedIds(controls);
   if (statusUnknown) return { rows: [], partial, statusUnknown };
   const solved = (mode === "questions" || mode === "knowledge") && controls ? answers(controls) : new Map<number, number>();
   const rows: Highlight[] = [];
   for (const topic of snapshot.topics) {
     const forum = catalog.get(topic.parent);
     const stat = stats.get(topic.id);
-    if (!forum || !stat) continue;
+    if (!forum || !stat || archived.has(topic.id)) continue;
     if (mode === "questions" && (prefix(topic.title) !== types[1] || solved.has(topic.id))) continue;
     if (mode === "knowledge" && prefix(topic.title) !== types[3] && !solved.has(topic.id)) continue;
     rows.push({ topic, last: stat.last, forum, replies: stat.posts - 1 });

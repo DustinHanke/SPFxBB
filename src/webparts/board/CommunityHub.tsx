@@ -137,6 +137,7 @@ export function People({
       </Title2>
       <div className={css.actions}>
         <Link href="#bb/reputation">{t("Reputation toplist","Reputations-Topliste")}</Link>
+        <Link href="#bb/profile">{t("My profile","Mein Profil")}</Link>
       </div>
       <p>
         {t(
@@ -172,6 +173,7 @@ export function People({
                 avatar={{ color: "colorful" }}
                 secondaryText={stamp(person.created)}
               />
+              <Link href={"#bb/person/"+person.owner}>{t("Open profile","Profil öffnen")}</Link>
               <div>
                 <Badge appearance="tint">
                   {count} {t("topics", "Themen")}
