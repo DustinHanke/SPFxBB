@@ -1,3 +1,5 @@
+import { InlineImage } from "./InlineImage";
+import { clipboardImage } from "./ImageAttachment";
 import {
   TextBoldRegular,
   TextItalicRegular,
@@ -19,7 +21,7 @@ import * as React from "react";
 import Markdown from "react-markdown";
 import css from "./Board.module.scss";
 export type Translate = (en: string, de: string) => string;
-export function Message({ body }: { body: string }): React.ReactElement {
+export function Message({ body, german=false }: { body: string; german?:boolean }): React.ReactElement {
   return (
     <div className={css.content}>
       <Markdown
@@ -42,8 +44,9 @@ export function Message({ body }: { body: string }): React.ReactElement {
         ]}
         unwrapDisallowed
         components={{
-          a: ({ href, children }) =>
-            href &&
+          a: ({ href, children }) => {
+            const caption=React.Children.toArray(children).filter(v=>typeof v==="string"||typeof v==="number").join("");
+            const link=href &&
             /^https:\/\/spfxbb\.invalid\/[0-9a-f]{32}\.(png|jpe?g|pdf)$/.test(
               href,
             ) ? (
@@ -54,7 +57,9 @@ export function Message({ body }: { body: string }): React.ReactElement {
               </Link>
             ) : (
               <>{children}</>
-            ),
+            );
+            return <>{link}{href&&<InlineImage href={href} caption={caption} german={german}/>}</>;
+          },
         }}
       >
         {body}
@@ -67,11 +72,13 @@ export function Editor({
   body,
   text,
   focus,
+  onImagePaste,
 }: {
   t: Translate;
   body: string;
   text: (value: string) => void;
   focus: boolean;
+  onImagePaste?:(file:File,selection:{start:number;end:number})=>void;
 }): React.ReactElement {
   const area = React.useRef<HTMLTextAreaElement>(null);
   const pending = React.useRef<[number, number]>();
@@ -143,7 +150,7 @@ export function Editor({
         </ToolbarButton>
       </Toolbar>
       {preview ? (
-        <Message body={body} />
+        <Message body={body} german={t("en","de")==="de"}/>
       ) : (
         <Field label={t("Message", "Nachricht")}>
           <Textarea
@@ -154,6 +161,7 @@ export function Editor({
             rows={6}
             value={body}
             onChange={(e) => text(e.target.value)}
+            onPaste={e=>{const file=clipboardImage(e.clipboardData);if(file&&onImagePaste){e.preventDefault();onImagePaste(file,{start:e.currentTarget.selectionStart,end:e.currentTarget.selectionEnd});}}}
           />
         </Field>
       )}

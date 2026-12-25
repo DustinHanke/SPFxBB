@@ -45,6 +45,7 @@ export interface Repository {
   resolve(report: Report, disposition?: ReportDisposition): Promise<void>;
   upload(file: File): Promise<string>;
   download?(name: string): Promise<Blob>;
+  previewImage?(href:string):Promise<Blob>;
 
   scan(cursor?: Cursor): Promise<SearchPage>;
   posts(ids: number[]): Promise<Entry[]>;

@@ -1,3 +1,4 @@
+import {ownedImageName,safeImageBlob} from "../src/webparts/board/ImageAttachment";
 import { historyLimits,HistoryWindow,stopIfCancelled } from "../src/webparts/board/HistoryWindow";
 import { PublicProfileData,PublicProfileRecord,validPublicProfile } from "../src/webparts/board/PublicProfile";
 import { renamedTopicTitle } from "../src/webparts/board/model";
@@ -537,6 +538,7 @@ export class MockRepository implements Repository {
     await this.file(name, file);
     return "https://spfxbb.invalid/" + name;
   }
+  public async previewImage(href:string):Promise<Blob>{const name=ownedImageName(href,this.scope);if(!name)throw Error("Invalid attachment path");return safeImageBlob(await this.file(name),name);}
   public async download(name: string): Promise<Blob> {
     return this.file(name);
   }

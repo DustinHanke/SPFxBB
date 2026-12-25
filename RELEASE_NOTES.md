@@ -1,3 +1,7 @@
+# SPFxBB 4.1.0 — Inline images candidate
+
+Current-board PNG/JPEG inline previews and accessible enlarged image dialog; paste-to-upload screenshots in the message editor. External images still blocked; PDF download links retained. No schema change. See [details](docs/IMAGES-4.1.md). Live tenant acceptance pending.
+
 # SPFxBB 4.0.0 — Core release candidate
 
 The package keeps the original solution ID and two web parts. Core is a SharePoint-native, single shared-audience forum. No separate registration, hosted API, external database, Graph scopes, or AI service. The standalone demo is fictional browser data, not a live SharePoint instance.

@@ -116,7 +116,8 @@ test("rejects disguised uploads, persists a PNG and downloads the same bytes", a
   });
   await expect(page.getByLabel("Message")).toHaveValue(/board.png/);
   await page.getByText("Publish", { exact: true }).click();
-  const button = page.getByRole("button", { name: "board.png" });
+  const button = page.getByRole("button", { name: "board.png", exact: true });
+  await expect(page.getByRole("button", {name:"Enlarge image: board.png",exact:true})).toBeVisible();
   await expect(button).toBeVisible();
   await page.reload();
   const [download] = await Promise.all([

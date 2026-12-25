@@ -1,3 +1,4 @@
+import {attachmentLink,insertAttachment} from "./ImageAttachment";
 import { PublicationDirectory } from "./Publication";
 import { DiscussionStatus } from "./DiscussionStatus";
 import { Explore } from "./Explore";
@@ -166,6 +167,7 @@ function View({
   const [revision, reload] = useState(0);
   const [failure, fail] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [uploadError,setUploadError]=useState(false),uploadLock=React.useRef(false);
   const [saving, save] = useState(false);
   const [draft, setDraft] = useState<{ item?: Entry; kind: Kind }>();
   const locked = React.useRef(false);
@@ -309,6 +311,7 @@ function View({
   }, [draft, drafts, draftKey, body, title, persistDraft]);
   function compose(kind: Kind, item?: Entry): void {
     setMode(undefined);
+    setUploadError(false);
     setDraft({ kind, item });
     const saved=!item&&draftKey?readDeviceDraft(draftKey):undefined;
     const previous = !item ? drafts.get(draftKey) || saved : undefined;
@@ -319,6 +322,19 @@ function View({
     text(initial);
     name(previous?.title || "");
     fail("");
+  }
+  async function attach(file:File,selection?:{start:number;end:number}):Promise<void>{
+    if(uploadLock.current||saving||!draft||!screen?.data.write)return;
+    if(body.length>9000){setUploadError(true);return;}
+    uploadLock.current=true;setUploading(true);setUploadError(false);
+    try{
+      const url=await repo.upload(file),markdown=attachmentLink(file.name,url);
+      const visible=pollDraft?pollBody(body):body;
+      const inserted=insertAttachment(visible,markdown,selection);
+      const next=pollDraft?encodePoll(inserted,customChoices):inserted;
+      if(next.length>10000)throw Error("Too long");
+      text(next);
+    }catch{setUploadError(true);}finally{uploadLock.current=false;setUploading(false);}
   }
   async function submit(event: React.FormEvent): Promise<void> {
     event.preventDefault();
@@ -502,7 +518,7 @@ function View({
               {t("Accepted answer", "Akzeptierte Lösung")}
             </Badge>
           )}
-          <Message body={kind==="topics"&&prefix(item.title)==="[Poll] "?pollBody(item.body):item.body} />
+          <Message body={kind==="topics"&&prefix(item.title)==="[Poll] "?pollBody(item.body):item.body} german={german}/>
           <div className={css.postActions}>
             <PostHistory
               key={item.version}
@@ -530,7 +546,7 @@ function View({
   return (
     <FileSource.Provider value={repo}>
       <div
-        data-spfxbb="4.0"
+        data-spfxbb="4.1"
         data-theme={dark === undefined ? undefined : dark ? "dark" : "light"}
         className={css.board}
         lang={german ? "de" : "en"}
@@ -840,15 +856,15 @@ function View({
                       body={pollDraft?pollBody(body):body}
                       text={pollDraft?value=>text(encodePoll(value,customChoices)):text}
                       focus={!!id || !!draft.item}
+                      onImagePaste={(file,selection)=>void attach(file,selection)}
                     />
                   </fieldset>
                   <Upload
-                    repo={repo}
                     t={t}
-                    body={body}
-                    text={text}
                     busy={uploading}
-                    setBusy={setUploading}
+                    error={uploadError}
+                    disabled={saving||body.length>9000}
+                    onAttach={file=>void attach(file)}
                   />
                   {ctx&&!saving&&!uploading&&<ComposeTools ctx={ctx} append={addition=>text(current=>{
                     const next=pollDraft?encodePoll(pollBody(current)+addition,customChoices):current+addition;

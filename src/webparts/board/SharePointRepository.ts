@@ -1,3 +1,4 @@
+import {ownedImageName,safeImageBlob,maximumAttachmentBytes} from "./ImageAttachment";
 import { boundedHistory,historyLimits,HistoryWindow,stopIfCancelled } from "./HistoryWindow";
 import { acceptsPublicProfileStore, parsePublicProfile, validPublicProfile, PublicProfileData, PublicProfileRecord } from "./PublicProfile";
 import { renamedTopicTitle } from "./model";
@@ -652,6 +653,17 @@ export class SharePointRepository implements Repository {
     )
       throw new Error("Unexpected upload response");
     return url.href.replace(/\(/g, "%28").replace(/\)/g, "%29");
+  }
+  public async previewImage(href:string):Promise<Blob> {
+    const name=ownedImageName(href,this.scope);
+    if(!name)throw Error("Invalid attachment path");
+    // Never fetch the supplied URL. Resolve the name through this web's actual library.
+    const path=this.url.replace(/\/$/,"")+"/_api/web/lists/getbytitle('BBFiles')/RootFolder/Files('"+name+"')/$value";
+    const response=await this.client.fetch(path,this.config,{method:"GET",headers:{Accept:"image/png,image/jpeg,application/octet-stream"},redirect:"error"});
+    if(!response.ok||(response.url&&new URL(response.url).origin!==new URL(this.url).origin))throw Error(String(response.status));
+    const bytes=Number(response.headers.get("Content-Length"));
+    if(Number.isFinite(bytes)&&bytes>maximumAttachmentBytes)throw Error("Preview too large");
+    return safeImageBlob(await response.blob(),name);
   }
   // Site owners can still check a missing BBControls list. Require Manage Permissions on the web.
   public async canDiagnose(): Promise<boolean> {

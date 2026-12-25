@@ -201,13 +201,13 @@ function Reader({
       <small>
         {topic.author} · {stamp(topic.modified)}
       </small>
-      <Message body={topic.body} />
+      <Message body={topic.body} german={t("en","de")==="de"}/>
       {solution && (
         <>
           <Badge appearance="tint" color="success">
             {t("Accepted answer", "Akzeptierte Lösung")}
           </Badge>
-          <Message body={solution.body} />
+          <Message body={solution.body} german={t("en","de")==="de"}/>
           <small>
             {solution.author} · {stamp(solution.modified)}
           </small>

@@ -1,6 +1,6 @@
 # SPFxBB
 
-Classic discussion forums for SharePoint Online. **4.0.0 · Core release candidate (tenant validation pending)**
+Classic discussion forums for SharePoint Online. **4.1.0 · Core release candidate (tenant validation pending)**
 
 Use a modern SharePoint page to host persistent discussions. Each forum groups related topics, replies and accepted answers. The web part uses the current user's SharePoint connection. No separate registration, hosted API, Graph permissions or external database is required for this edition.
 
@@ -62,6 +62,10 @@ Time-window recognition, privacy-conscious structural diagnostics export and upd
 
 [Release notes](RELEASE_NOTES.md) · [Pilot quick-start](docs/PILOT-QUICKSTART.md) · [Release gates](docs/RELEASE-GATE-4.0.md). The package is a candidate until live tenant acceptance.
 
+## 4.1 Inline images
+
+Current-site BBFiles PNG/JPEG attachments display inline; click to enlarge. Paste a screenshot directly into the editor; remote images remain blocked. See [image attachment behavior](docs/IMAGES-4.1.md).
+
 ## Try a conversation
 
 Use Node 24 and npm. The repository includes its dependency lockfile and npm peer settings.
@@ -107,7 +111,7 @@ SPFx 1.24.2 mounts React 18.3.1. The web part injects SharePointRepository with 
 
 The first message and title share a single topic row. Replies use indexed parent IDs. Each discussion page contains ten results ordered by ID. Updates use ETags. Reads retry 429 and 503 responses twice at most, within a ten-second per-attempt delay. Writes are never automatically retried. After an ambiguous network error check the discussion before resubmitting.
 
-Markdown is rendered with a restricted set of elements. The renderer never injects supplied HTML. Remote image rendering is disabled. A quote copies up to 1,200 characters into an editable draft. Uploaded files retain the library's permissions and remain after canceling an edit. File checks are convenience checks. Configure tenant policies independently.
+Markdown is rendered with a restricted set of elements. The renderer never injects supplied HTML. Remote image rendering is disabled; only verified current-board generated PNG/JPEG attachments are previewed. A quote copies up to 1,200 characters into an editable draft. Uploaded files retain the library's permissions and remain after canceling an edit. File checks are convenience checks. Configure tenant policies independently.
 
 ### Limits
 

@@ -51,88 +51,15 @@ export function LocalFile({
     </Button>
   );
 }
-export function Upload({
-  repo,
-  t,
-  body,
-  text,
-  busy,
-  setBusy,
-}: {
-  repo: Repository;
-  t: Translate;
-  body: string;
-  text: React.Dispatch<React.SetStateAction<string>>;
-  busy: boolean;
-  setBusy: (value: boolean) => void;
-}): React.ReactElement {
-  const [error, fail] = React.useState(false);
-  async function add(e: React.ChangeEvent<HTMLInputElement>): Promise<void> {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    e.target.value = "";
-    fail(false);
-    setBusy(true);
-    try {
-      const url = await repo.upload(file);
-      const label = file.name.replace(/[^\w. -]/g, "_").slice(-80);
-      const appended = body + "\n\n[" + label + "](" + url + ")\n";
-      if (appended.length > 10000) throw new Error("Too long");
-      text(appended);
-    } catch {
-      fail(true);
-    } finally {
-      setBusy(false);
-    }
-  }
-  const file = React.useRef<HTMLInputElement>(null);
-  return (
-    <Accordion collapsible className={css.upload}>
-      <AccordionItem value="expand">
-        <AccordionHeader>{t("Attach file", "Datei anhängen")}</AccordionHeader>
-        <AccordionPanel>
-          <small>
-            {t(
-              "PDF, PNG or JPEG up to 5 MB. Files are saved immediately and remain if you cancel.",
-              "PDF, PNG oder JPEG bis 5 MB. Dateien werden sofort gespeichert und bleiben bei Abbruch erhalten.",
-            )}
-          </small>
-          <Button
-            type="button"
-            icon={<AttachRegular />}
-            disabled={busy || body.length > 9000}
-            onClick={() => file.current?.click()}
-          >
-            {t("Choose attachment", "Anhang auswählen")}
-          </Button>
-          <input
-            hidden
-            ref={file}
-            aria-label={t("Choose attachment", "Anhang auswählen")}
-            type="file"
-            accept=".pdf,.png,.jpeg,.jpg"
-            disabled={busy || body.length > 9000}
-            onChange={add}
-          />
-          {busy && (
-            <MessageBar role="status" intent="info">
-              <MessageBarBody>
-                {t("Uploading…", "Wird hochgeladen…")}
-              </MessageBarBody>
-            </MessageBar>
-          )}
-          {error && (
-            <MessageBar role="alert" intent="error">
-              <MessageBarBody>
-                {t(
-                  "Could not attach file. Check size, format and access.",
-                  "Anhang fehlgeschlagen. Größe, Format und Zugriff prüfen.",
-                )}
-              </MessageBarBody>
-            </MessageBar>
-          )}
-        </AccordionPanel>
-      </AccordionItem>
-    </Accordion>
-  );
+export function Upload({t,busy,error,disabled,onAttach}:{t:Translate;busy:boolean;error:boolean;disabled:boolean;onAttach:(file:File)=>void}):React.ReactElement {
+ const file=React.useRef<HTMLInputElement>(null);
+ return <><Accordion collapsible className={css.upload}>
+  <AccordionItem value="expand"><AccordionHeader>{t("Attach file","Datei anhängen")}</AccordionHeader><AccordionPanel>
+   <small>{t("PDF, PNG or JPEG up to 5 MB. Files are saved immediately and remain if you cancel. You can paste a PNG/JPEG screenshot into the message editor.","PDF, PNG oder JPEG bis 5 MB. Dateien werden sofort gespeichert und bleiben bei Abbruch erhalten. PNG-/JPEG-Screenshots können in den Editor eingefügt werden.")}</small>
+   <Button type="button" icon={<AttachRegular/>} disabled={busy||disabled} onClick={()=>file.current?.click()}>{t("Choose attachment","Anhang auswählen")}</Button>
+   <input hidden ref={file} aria-label={t("Choose attachment","Anhang auswählen")} type="file" accept=".pdf,.png,.jpeg,.jpg" disabled={busy||disabled} onChange={e=>{const chosen=e.target.files?.[0];e.target.value="";if(chosen)onAttach(chosen);}}/>
+  </AccordionPanel></AccordionItem></Accordion>
+  {busy&&<MessageBar role="status" intent="info"><MessageBarBody>{t("Uploading…","Wird hochgeladen…")}</MessageBarBody></MessageBar>}
+  {error&&<MessageBar role="alert" intent="error"><MessageBarBody>{t("Could not attach file. Check size, format and access.","Anhang fehlgeschlagen. Größe, Format und Zugriff prüfen.")}</MessageBarBody></MessageBar>}
+ </>;
 }
